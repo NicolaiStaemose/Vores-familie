@@ -1,0 +1,37 @@
+# Template for `az containerapp create --yaml`. setup.ps1 replaces the __PLACEHOLDERS__.
+# 0 replicas when idle costs nothing; at most 1 replica (SQL Server holds the data, but one is plenty for a family).
+properties:
+  environmentId: __ENVIRONMENT_ID__
+  configuration:
+    activeRevisionsMode: Single
+    ingress:
+      external: true
+      targetPort: 8080
+      transport: auto
+      allowInsecure: false
+    secrets:
+      - name: sql-connection
+        value: "__SQL_CONNECTION__"
+  template:
+    containers:
+      - name: proxy
+        image: ghcr.io/__OWNER__/vores-familie-proxy:latest
+        resources:
+          cpu: 0.25
+          memory: 0.5Gi
+      - name: backend
+        image: ghcr.io/__OWNER__/vores-familie-backend:latest
+        resources:
+          cpu: 0.25
+          memory: 0.5Gi
+        env:
+          - name: ASPNETCORE_URLS
+            value: http://+:8081
+          - name: Database__Provider
+            value: SqlServer
+          - name: ConnectionStrings__Default
+            secretRef: sql-connection
+          # Push (Push__PublicKey, Push__PrivateKey, Push__Subject) and Google are added with set-secrets.ps1.
+    scale:
+      minReplicas: 0
+      maxReplicas: 1

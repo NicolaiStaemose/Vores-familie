@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,7 @@ using VoresFamilie.Domain;
 
 namespace VoresFamilie.Infrastructure;
 
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbContext<IdentityUser>(options)
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbContext<IdentityUser>(options), IDataProtectionKeyContext
 {
     public DbSet<Family> Families => Set<Family>();
     public DbSet<FamilyCalendar> Calendars => Set<FamilyCalendar>();
@@ -25,6 +26,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     public DbSet<FavoriteItem> FavoriteItems => Set<FavoriteItem>();
     public DbSet<PurchaseRecord> PurchaseRecords => Set<PurchaseRecord>();
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
+    /// <summary>Data Protection keys (Azure has no persistent disk, so they live in the database there).</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
     public DbSet<NotificationSettings> NotificationSettings => Set<NotificationSettings>();
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
     public DbSet<CleaningTask> CleaningTasks => Set<CleaningTask>();

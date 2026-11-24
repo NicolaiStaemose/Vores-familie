@@ -1,0 +1,67 @@
+name: Deploy
+# Builds the two images, pushes them to GitHub Container Registry and (when Azure is set up) updates the Container App.
+# Runs when something is merged to main, or by hand from the Actions tab.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  OWNER: ${{ github.repository_owner }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image names (lower case)
+        run: echo "OWNER_LC=${OWNER,,}" >> "$GITHUB_ENV"
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/VoresFamilie.Api/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ env.OWNER_LC }}/vores-familie-backend:latest
+            ghcr.io/${{ env.OWNER_LC }}/vores-familie-backend:${{ github.sha }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/azure/proxy.Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ env.OWNER_LC }}/vores-familie-proxy:latest
+            ghcr.io/${{ env.OWNER_LC }}/vores-familie-proxy:${{ github.sha }}
+
+      # Only when the secret AZURE_CREDENTIALS exists (see docs/azure.md); before that the images are just built.
+      - name: Azure login
+        if: ${{ env.HAS_AZURE == 'true' }}
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+        env:
+          HAS_AZURE: ${{ secrets.AZURE_CREDENTIALS != '' }}
+
+      - name: Update Container App
+        if: ${{ env.HAS_AZURE == 'true' }}
+        env:
+          HAS_AZURE: ${{ secrets.AZURE_CREDENTIALS != '' }}
+        run: |
+          az extension add --name containerapp -y
+          az containerapp update -n vores-familie -g rg-vores-familie --container-name backend \
+            --image ghcr.io/${OWNER_LC}/vores-familie-backend:${{ github.sha }}
+          az containerapp update -n vores-familie -g rg-vores-familie --container-name proxy \
+            --image ghcr.io/${OWNER_LC}/vores-familie-proxy:${{ github.sha }}

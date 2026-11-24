@@ -30,10 +30,14 @@ builder.Services.AddOpenApi(o => o.AddSchemaTransformer((schema, context, _) =>
 }));
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// Google refresh tokens are encrypted with these keys; they must survive restarts (a volume in Docker, Key Vault/Blob later in Azure).
-builder.Services.AddDataProtection()
-    .SetApplicationName("VoresFamilie")
-    .PersistKeysToFileSystem(new DirectoryInfo(builder.Configuration["DataProtection:KeysPath"] ?? Path.Combine(builder.Environment.ContentRootPath, "keys")));
+// Google refresh tokens and cookies are encrypted with these keys; they must survive restarts.
+// A folder (a volume in Docker) when DataProtection:KeysPath is set; otherwise the database on SQL Server (Azure has no persistent disk).
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("VoresFamilie");
+var keysPath = builder.Configuration["DataProtection:KeysPath"];
+if (keysPath is null && builder.Configuration["Database:Provider"] == "SqlServer")
+    dataProtection.PersistKeysToDbContext<VoresFamilie.Infrastructure.AppDbContext>();
+else
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath ?? Path.Combine(builder.Environment.ContentRootPath, "keys")));
 
 builder.Services
     .AddIdentity<IdentityUser, IdentityRole>(o =>

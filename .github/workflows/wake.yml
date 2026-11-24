@@ -1,0 +1,21 @@
+name: Wake app for notifications
+# The app sleeps when nobody uses it (that is what keeps it free). The notification timer lives inside the API,
+# so it has to be awake around 07:00 and 19:00 Danish time. A ping wakes it; it then sends within the hour.
+# GitHub's schedule is in UTC and Denmark switches between UTC+1 and UTC+2, so both possibilities are covered.
+# The API only sends in the right hour, so the extra pings are harmless. GitHub may delay a run by some minutes.
+on:
+  schedule:
+    - cron: "5,35 5,6 * * *"    # morning, summer and winter time
+    - cron: "5,35 17,18 * * *"  # evening, summer and winter time
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping /healthz
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then echo "APP_URL is not set yet; nothing to wake."; exit 0; fi
+          curl --fail --silent --show-error --retry 6 --retry-delay 10 --retry-all-errors --max-time 60 "$APP_URL/healthz"
