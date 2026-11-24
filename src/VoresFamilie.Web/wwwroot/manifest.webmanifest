@@ -9,8 +9,8 @@
   "orientation": "portrait",
   "lang": "da",
   "dir": "ltr",
-  "background_color": "#f5f6f8",
-  "theme_color": "#ffffff",
+  "background_color": "#E6F6ED",
+  "theme_color": "#E6F6ED",
   "categories": [ "lifestyle", "productivity" ],
   "prefer_related_applications": false,
   "icons": [

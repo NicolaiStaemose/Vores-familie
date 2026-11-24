@@ -6,6 +6,7 @@
 @inject ShoppingOffline Shopping
 @inject NavigationManager Nav
 
+<div class="vf">
 <header class="topbar">
     <a class="brand" href="/">Vores familie</a>
 </header>
@@ -18,13 +19,14 @@
     <nav class="tabbar" aria-label="Hovedmenu">
         @foreach (var tab in Tabs)
         {
-            <a href="@tab.Href" class="@(IsActive(tab) ? "active" : "")" aria-current="@(IsActive(tab) ? "page" : null)">
-                <span class="tab-icon">@tab.Icon</span>
+            <a href="@tab.Href" class="tab @(IsActive(tab) ? "on" : "")" aria-current="@(IsActive(tab) ? "page" : null)">
+                <span class="pill"><span class="tab-icon">@tab.Icon</span></span>
                 <span>@tab.Label</span>
             </a>
         }
     </nav>
 }
+</div>
 
 @code {
     private sealed record Tab(string Href, string Icon, string Label);
