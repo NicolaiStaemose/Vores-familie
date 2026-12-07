@@ -39,12 +39,13 @@ Abonnementet er Pay-As-You-Go. Opret derfor ikke andre ressourcer uden at tjekke
    ```
 
    Scriptet opretter resource group `rg-vores-familie`, en F1-plan og en web app, og skriver appens navn og adresse.
-3. **Fortæl GitHub om appen:** repoet → Settings → Secrets and variables → Actions → *Variables*: `APP_NAME` og `APP_URL` (scriptet viser værdierne).
-4. **Giv GitHub lov til at udgive:** lav en service principal, som kun har adgang til denne resource group, og gem hele JSON-svaret som *secret* `AZURE_CREDENTIALS`. Svaret indeholder en hemmelighed, så gem det ikke andre steder.
+3. **Giv GitHub lov til at udgive.** Scriptet opretter en identitet, som kun må udgive til web appen, og kun fra `main`. Der gemmes intet kodeord.
 
    ```powershell
-   az ad sp create-for-rbac --name sp-vores-familie-deploy --role contributor --scopes /subscriptions/<abonnements-id>/resourceGroups/rg-vores-familie --sdk-auth
+   ./deploy/azure/github-deploy.ps1
    ```
+
+4. **Læg variablerne på GitHub:** repoet → Settings → Secrets and variables → Actions → fanen *Variables*. Opret de fem, scriptet viser (`APP_NAME`, `APP_URL`, `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`).
 
 5. **Udgiv:** merge til `main`, eller kør *Deploy* fra fanen Actions.
 6. **Notifikationer:** lav VAPID-nøgler som i [push.md](push.md) og læg dem på:
@@ -77,6 +78,7 @@ Går selve web appen tabt, forsvinder krypteringsnøglerne også. Efter gendanne
 ## Vær opmærksom på
 
 - Google-kalendersynken kører kun, mens appen er vågen. Den henter også, når nogen åbner appen.
+- GitHub slår planlagte job fra i offentlige repoer efter 60 dage uden aktivitet. Får I ingen notifikationer, så slå *Wake app for notifications* til igen under Actions.
 - Brug samme VAPID-nøgler hele tiden (se push.md).
 - Nye tabeller og kolonner oprettes selv ved opstart. Omdøbes eller fjernes en kolonne, kræver det et særskilt opgraderingstrin.
 - Slet alt igen (også databasen): `az group delete -n rg-vores-familie`.
