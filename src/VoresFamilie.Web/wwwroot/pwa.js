@@ -37,7 +37,9 @@ window.pwa = (function () {
 
     async function registration() {
         if (!('serviceWorker' in navigator)) return null;
-        return (await navigator.serviceWorker.getRegistration()) || (await navigator.serviceWorker.ready);
+        // `ready` never settles when the worker could not be installed, so do not wait for it forever.
+        const timeout = new Promise(resolve => setTimeout(() => resolve(null), 10000));
+        return (await navigator.serviceWorker.getRegistration()) || (await Promise.race([navigator.serviceWorker.ready, timeout]));
     }
 
     function toBase64(buffer) {
@@ -57,8 +59,8 @@ window.pwa = (function () {
     return {
         init: async function (ref) {
             dotnet = ref;
-            const reg = await registration();
-            if (reg) watchForUpdates(reg);
+            // Not awaited: the app must start even when there is no service worker.
+            registration().then(reg => { if (reg) watchForUpdates(reg); }).catch(() => { });
             return {
                 online: navigator.onLine,
                 canInstall: installPrompt !== null,
@@ -108,6 +110,7 @@ window.pwa = (function () {
             const permission = await Notification.requestPermission();
             if (permission !== 'granted') return null;
             const reg = await registration();
+            if (!reg) return null;
             let sub = await reg.pushManager.getSubscription();
             if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromBase64(publicKey) });
             return { endpoint: sub.endpoint, p256dh: toBase64(sub.getKey('p256dh')), auth: toBase64(sub.getKey('auth')) };

@@ -1,12 +1,12 @@
 name: Wake app for notifications
-# The app sleeps when nobody uses it (that is what keeps it free). The notification timer lives inside the API,
+# The free App Service plan puts the app to sleep when nobody uses it. The notification timer lives inside the API,
 # so it has to be awake around 07:00 and 19:00 Danish time. A ping wakes it; it then sends within the hour.
-# GitHub's schedule is in UTC and Denmark switches between UTC+1 and UTC+2, so both possibilities are covered.
-# The API only sends in the right hour, so the extra pings are harmless. GitHub may delay a run by some minutes.
+# GitHub's schedule is in UTC and Denmark switches between UTC+1 and UTC+2, so both hours are scheduled and the job
+# only pings when it really is 07 or 19 in Denmark (every wake-up uses a bit of the free daily quota).
 on:
   schedule:
-    - cron: "5,35 5,6 * * *"    # morning, summer and winter time
-    - cron: "5,35 17,18 * * *"  # evening, summer and winter time
+    - cron: "5,25 5,6 * * *"    # morning, summer and winter time
+    - cron: "5,25 17,18 * * *"  # evening, summer and winter time
   workflow_dispatch:
 
 jobs:
@@ -16,6 +16,11 @@ jobs:
       - name: Ping /healthz
         env:
           APP_URL: ${{ vars.APP_URL }}
+          EVENT: ${{ github.event_name }}
         run: |
           if [ -z "$APP_URL" ]; then echo "APP_URL is not set yet; nothing to wake."; exit 0; fi
-          curl --fail --silent --show-error --retry 6 --retry-delay 10 --retry-all-errors --max-time 60 "$APP_URL/healthz"
+          HOUR=$(TZ=Europe/Copenhagen date +%H)
+          if [ "$EVENT" = "schedule" ] && [ "$HOUR" != "07" ] && [ "$HOUR" != "19" ]; then
+            echo "It is $HOUR o'clock in Denmark; no reminder is due."; exit 0
+          fi
+          curl --fail --silent --show-error --retry 6 --retry-delay 15 --retry-all-errors --max-time 120 "$APP_URL/healthz"

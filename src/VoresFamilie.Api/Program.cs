@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
@@ -102,6 +102,7 @@ var app = builder.Build();
 app.UseForwardedHeaders();
 app.UseCors();
 app.UseExceptionMapping();
+if (app.HasWebApp()) app.UseWebApp();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -115,6 +116,7 @@ app.MapCalendarEndpoints();
 app.MapDailyEndpoints();
 app.MapHouseholdEndpoints();
 app.MapPushEndpoints();
+if (app.HasWebApp()) app.MapWebApp();
 
 if (!string.IsNullOrEmpty(devFrontend))
 {
