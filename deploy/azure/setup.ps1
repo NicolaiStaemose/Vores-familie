@@ -25,7 +25,8 @@ az group create -n $ResourceGroup -l $Location -o none; Assert-Az
 
 Step "App Service plan (F1, free)"
 $plan = 'plan-vores-familie'
-az appservice plan create -n $plan -g $ResourceGroup -l $Location --sku F1 -o none; Assert-Az
+# az creates Linux plans unless told otherwise.
+az appservice plan create -n $plan -g $ResourceGroup -l $Location --sku F1 --is-linux false -o none; Assert-Az
 
 if (-not $AppName) { $AppName = az webapp list -g $ResourceGroup --query "[0].name" -o tsv; Assert-Az }
 if (-not $AppName) {
