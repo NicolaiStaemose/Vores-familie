@@ -32,13 +32,13 @@ Notifikationer bruger Web Push med et VAPID-nøglepar. Uden nøgler er funktione
    dotnet user-secrets set "Push:Subject" "mailto:din@email.dk"
    ```
 
-3. I Azure lægges de samme tre værdier som **secrets** i Container Apps (`Push__PublicKey`, `Push__PrivateKey`, `Push__Subject`). Den private nøgle må aldrig i repoet.
+3. I Azure lægges de samme tre værdier på web appen med `deploy/azure/set-secrets.ps1` (se [azure.md](azure.md)). Den private nøgle må aldrig i repoet.
 
 Brug **samme nøgler** hele tiden. Skifter man nøgler, skal alle slå notifikationer fra og til igen.
 
 ## Azure: API'et skal køre kl. 07 og 19
 
-Påmindelserne sendes af en timer i selve API'et (tjekker hvert minut). Container Apps må derfor **ikke skalere til nul**: sæt *minimum replicas* til 1. Ellers sover API'et, og beskeden udebliver. (Beskeder sendes op til en time efter det planlagte tidspunkt, så en kort genstart taber dem ikke.)
+Påmindelserne sendes af en timer i selve API'et (tjekker hvert minut). Den gratis F1-plan lukker appen ned, når ingen bruger den, så `.github/workflows/wake.yml` vækker den omkring kl. 07 og 19 (kræver GitHub-variablen `APP_URL`). Beskeder sendes op til en time efter det planlagte tidspunkt, så en lille forsinkelse hos GitHub gør ikke noget.
 
 ## Prøv på telefonen
 

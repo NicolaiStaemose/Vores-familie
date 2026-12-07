@@ -13,7 +13,7 @@ Browser ─▶ Caddy (:8080) ─┬─ /api/*, /healthz ─▶ backend  (ASP.NET
 
 - `src/VoresFamilie.Domain` – `Family` (aggregate root), medlemmer, invitationer, rettigheder. Ingen afhængigheder.
 - `src/VoresFamilie.Application` – use cases (`FamilyService`), DTO'er, interfaces.
-- `src/VoresFamilie.Infrastructure` – EF Core (SQLite lokalt, SQL Server/Azure SQL i skyen) og Identity.
+- `src/VoresFamilie.Infrastructure` – EF Core (SQLite; SQL Server er også muligt) og Identity.
 - `src/VoresFamilie.Api` – WebAPI. OpenAPI-kontrakten skrives til `contracts/openapi.json` ved build.
 - `src/VoresFamilie.Web` – Blazor WASM. Kender kun den genererede klient, aldrig domænet.
 - `tests/` – xUnit: domæne, application og API-integrationstests.
@@ -54,7 +54,7 @@ Se [docs/google-setup.md](docs/google-setup.md). I Development kører API'et som
 ## App, notifikationer og offline
 
 - **Installér** appen fra Chrome på Android (startskærm, eget ikon, bundmenu).
-- **Notifikationer** kl. 07:00 og 19:00 med det, den enkelte mangler at gøre (Mere → Notifikationer). Kræver VAPID-nøgler og at API'et kører hele døgnet.
+- **Notifikationer** kl. 07:00 og 19:00 med det, den enkelte mangler at gøre (Mere → Notifikationer). Kræver VAPID-nøgler og at API'et er vågent på de tidspunkter.
 - **Offline:** appen åbner uden net; indkøbslisten kan bruges og synkroniseres bagefter, og Min side kan ses.
 - Opsætning, test på telefon og Azure-krav: se [docs/push.md](docs/push.md).
 
@@ -66,8 +66,8 @@ dotnet test VoresFamilie.slnx
 
 ## Database
 
-- Lokalt/test: SQLite (`Database:Provider=Sqlite`), oprettes automatisk.
-- Azure SQL: `Database:Provider=SqlServer` og `ConnectionStrings:Default`; migrations køres ved opstart. Ny migration:
+- SQLite (`Database:Provider=Sqlite`, standard), oprettes automatisk. I Azure ligger filen i `Storage:DataPath` med daglig backup.
+- SQL Server (bruges ikke i øjeblikket): `Database:Provider=SqlServer` og `ConnectionStrings:Default`; migrations køres ved opstart. Ny migration:
   `dotnet ef migrations add <Navn> -p src/VoresFamilie.Infrastructure -s src/VoresFamilie.Infrastructure -o Migrations`
 
 ## Sikkerhed

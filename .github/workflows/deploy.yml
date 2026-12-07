@@ -23,7 +23,7 @@ jobs:
 
       - name: Publish API and web app into one folder
         run: |
-          dotnet publish src/VoresFamilie.Api -c Release -o publish /p:OpenApiGenerateDocuments=false
+          dotnet publish src/VoresFamilie.Api -c Release -o publish /p:OpenApiGenerateDocuments=false /p:UseAppHost=false
           dotnet publish src/VoresFamilie.Web -c Release -o web /p:SkipApiBuild=true
           cp -r web/wwwroot publish/wwwroot
 

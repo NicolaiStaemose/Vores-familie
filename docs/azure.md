@@ -1,61 +1,82 @@
-# Vores familie i Azure (så gratis som muligt)
+# Vores familie i Azure (gratis opsætning)
 
 ## Sådan er det sat op
 
 ```
-Internet ─▶ Container App (HTTPS fra Azure, 0–1 kopi)
-              ├─ proxy    (Caddy: serverer Blazor-appen, sender /api og /healthz videre)
-              └─ backend  (ASP.NET Core)  ─▶ Azure SQL (gratis udgave)
+Internet ─▶ Web app på App Service, F1 (HTTPS fra Azure)
+              ├─ API (ASP.NET Core), som også viser Blazor-appen
+              └─ data\   SQLite-database, krypteringsnøgler og backups
 ```
 
-- **Region:** Sweden Central. **Adresse:** Azures standarddomæne (`*.azurecontainerapps.io`) med gratis HTTPS.
-- **Scale to zero:** når ingen bruger appen, kører der ingenting, og det koster intet. Første kald efter en pause tager 5–10 sekunder.
-- **Notifikationer:** timeren ligger i API'et, som sover. `.github/workflows/wake.yml` pinger `/healthz` omkring kl. 07 og 19 (gratis), så API'et vågner og sender. Vinduet er en time, så en forsinkelse hos GitHub gør ikke noget.
-- **Cookie-nøgler** (login og Google-tokens) ligger i databasen, så man ikke bliver logget ud, når appen genstarter.
-- **Billeder** bygges af `.github/workflows/deploy.yml` og lægges i GitHub Container Registry (gratis). De indeholder ingen hemmeligheder.
+- **Region:** Sweden Central. **Adresse:** Azures standarddomæne (`*.azurewebsites.net`) med gratis HTTPS.
+- **Én app, Windows:** Windows er valgt, fordi appens disk er et netværksdrev, og SQLite's fillåse er mere pålidelige dér.
+- **Data** ligger uden for selve udgivelsen, så en ny version ikke rører dem.
+- **Dvale:** F1 lukker appen ned, når ingen bruger den. Første kald efter en pause tager nogle sekunder.
+- **Notifikationer:** `.github/workflows/wake.yml` pinger `/healthz` omkring kl. 07 og 19 (gratis), så API'et vågner og sender.
+- **Udgivelse:** `.github/workflows/deploy.yml` tester, bygger og udgiver, når noget merges til `main`.
 
-## Det kan koste penge (og sådan undgår vi det)
+## Det koster ikke noget, men der er grænser
 
-| Ting | Risiko | Hvad vi gør |
+F1 sender ingen regning. Når en grænse er nået, **stopper appen**, til den nulstilles.
+
+| Grænse | Cirka | Bemærk |
 |---|---|---|
-| Azure SQL | Over det gratis kvantum | Databasen sættes til at **pause** resten af måneden, aldrig betale ekstra |
-| Container Apps | Over 180.000 vCPU-sek./måned | Scale to zero, højst 1 kopi på 0,5 vCPU |
-| Logs (Log Analytics) | Betaling ved meget logning | Slået fra i miljøet |
-| Container Registry | Ca. nogle få dollar om måneden | Bruger GitHub Container Registry i stedet |
-| Udgående data | Over 100 GB/måned | Ikke realistisk for en familie |
+| CPU-tid | 60 minutter om dagen | Kan være delt med andre F1-apps i samme region (fx MyTime) |
+| Udgående data | 165 MB om dagen | Første besøg på en ny telefon henter hele appen |
+| Disk | 1 GB | Rigeligt til databasen og 7 backups |
 
-Sæt en **budgetalarm** i portalen: Cost Management → Budgets → nyt budget på fx 5 kr. med mail, så du ser det, hvis noget alligevel begynder at koste.
+Tjek de aktuelle tal under appen → *Quotas* i portalen.
+
+Abonnementet er Pay-As-You-Go. Opret derfor ikke andre ressourcer uden at tjekke prisen, og sæt en **budgetalarm**: Cost Management → Budgets → nyt budget på fx 5 kr. med mail.
 
 ## Første gang
 
 1. **Installér Azure CLI** (`winget install -e --id Microsoft.AzureCLI`) og log ind: `az login`.
-2. **Byg billederne:** merge til `main`, eller kør *Deploy* fra fanen Actions på GitHub. Under repoets *Packages* skal begge billeder (`vores-familie-backend` og `vores-familie-proxy`) sættes til **Public** (Package settings → Change visibility). Der er ingen hemmeligheder i dem.
-3. **Opret ressourcerne:**
+2. **Opret ressourcerne:**
 
    ```powershell
    ./deploy/azure/setup.ps1
    ```
 
-   Scriptet viser hvert trin. Når det er færdigt, skriver det appens adresse. Tjek i portalen, at databasen bruger *Free offer* med *Auto-pause the database until next month*.
-4. **Fortæl GitHub adressen:** repoet → Settings → Secrets and variables → Actions → Variables → ny variabel `APP_URL` = `https://<adressen>`.
-5. **Automatisk udgivelse** (valgfrit): lav en service principal og gem JSON'en som secret `AZURE_CREDENTIALS`:
+   Scriptet opretter resource group `rg-vores-familie`, en F1-plan og en web app, og skriver appens navn og adresse.
+3. **Fortæl GitHub om appen:** repoet → Settings → Secrets and variables → Actions → *Variables*: `APP_NAME` og `APP_URL` (scriptet viser værdierne).
+4. **Giv GitHub lov til at udgive:** lav en service principal, som kun har adgang til denne resource group, og gem hele JSON-svaret som *secret* `AZURE_CREDENTIALS`. Svaret indeholder en hemmelighed, så gem det ikke andre steder.
 
    ```powershell
    az ad sp create-for-rbac --name sp-vores-familie-deploy --role contributor --scopes /subscriptions/<abonnements-id>/resourceGroups/rg-vores-familie --sdk-auth
    ```
 
-   Derefter opdaterer *Deploy* appen hver gang noget merges til `main`.
+5. **Udgiv:** merge til `main`, eller kør *Deploy* fra fanen Actions.
 6. **Notifikationer:** lav VAPID-nøgler som i [push.md](push.md) og læg dem på:
 
    ```powershell
    ./deploy/azure/set-secrets.ps1 -PushPublicKey '...' -PushPrivateKey '...' -PushSubject 'mailto:din@email.dk'
    ```
 
-7. **Google (login og kalender):** læg klient-id og secret på med samme script (`-GoogleClientId`, `-GoogleClientSecret`, `-GoogleCalendarClientId`, `-GoogleCalendarClientSecret`) og tilføj appens adresse som redirect-URI i Google-konsollen: `https://<adressen>/api/auth/google-signin` og kalender-stien fra [google-setup.md](google-setup.md).
+7. **Google (login og kalender):** læg klient-id og secret på med samme script (`-GoogleClientId`, `-GoogleClientSecret`, `-GoogleCalendarClientId`, `-GoogleCalendarClientSecret`), og tilføj i Google-konsollen: `https://<adressen>/api/auth/google-signin` og `https://<adressen>/api/google/callback`.
+
+## Backup
+
+Appen tager en kopi af databasen én gang om dagen (når den er vågen) og gemmer de 7 nyeste i `data\backups`. Kopierne ligger på samme disk som databasen, så hent en ned en gang imellem:
+
+```powershell
+./deploy/azure/backup.ps1
+```
+
+Filen lægges i `Dokumenter\VoresFamilie-backup`. Den indeholder familiens data, så del den ikke.
+
+**Gendan en backup:**
+
+1. Stop appen: `az webapp stop -n <appnavn> -g rg-vores-familie`
+2. Åbn `https://<scm-adressen>` (portalen → appen → *Advanced Tools*) → *Debug console* → mappen `data`.
+3. Omdøb `vores-familie.db` til `vores-familie.gammel.db`, og kopiér backuppen til `vores-familie.db`.
+4. Start appen: `az webapp start -n <appnavn> -g rg-vores-familie`
+
+Går selve web appen tabt, forsvinder krypteringsnøglerne også. Efter gendannelse på en ny app skal alle logge ind igen og forbinde Google-kalenderen på ny.
 
 ## Vær opmærksom på
 
 - Google-kalendersynken kører kun, mens appen er vågen. Den henter også, når nogen åbner appen.
 - Brug samme VAPID-nøgler hele tiden (se push.md).
-- Skal appen altid være vågen (fx så første kald ikke tager sekunder), sæt *minimum replicas* til 1. Det kan koste penge ud over det gratis kvantum.
-- Slet alt igen: `az group delete -n rg-vores-familie`.
+- Nye tabeller og kolonner oprettes selv ved opstart. Omdøbes eller fjernes en kolonne, kræver det et særskilt opgraderingstrin.
+- Slet alt igen (også databasen): `az group delete -n rg-vores-familie`.
