@@ -2,11 +2,15 @@
 @implements IDisposable
 @inject Session Session
 @inject Emojis Emojis
+@inject Pwa Pwa
+@inject ShoppingOffline Shopping
 @inject NavigationManager Nav
 
+<div class="vf">
 <header class="topbar">
     <a class="brand" href="/">Vores familie</a>
 </header>
+<OfflineBar />
 <main class="content">
     @if (!Session.Loaded) { <p>Henter…</p> } else { @Body }
 </main>
@@ -15,13 +19,14 @@
     <nav class="tabbar" aria-label="Hovedmenu">
         @foreach (var tab in Tabs)
         {
-            <a href="@tab.Href" class="@(IsActive(tab) ? "active" : "")" aria-current="@(IsActive(tab) ? "page" : null)">
-                <span class="tab-icon">@tab.Icon</span>
+            <a href="@tab.Href" class="tab @(IsActive(tab) ? "on" : "")" aria-current="@(IsActive(tab) ? "page" : null)">
+                <span class="pill"><span class="tab-icon">@tab.Icon</span></span>
                 <span>@tab.Label</span>
             </a>
         }
     </nav>
 }
+</div>
 
 @code {
     private sealed record Tab(string Href, string Icon, string Label);
@@ -49,8 +54,20 @@
     {
         Session.Changed += StateHasChanged;
         Nav.LocationChanged += OnLocationChanged;
+        Pwa.CameOnline += OnCameOnline;
+        Session.LoggedOut += Shopping.Reset;
         await Emojis.InitAsync();
+        await Pwa.StartAsync();
         await Session.RefreshAsync();
+        // Changes made offline earlier (the app may have been closed since) are sent as soon as there is a connection.
+        if (Session.IsSignedIn && !Session.Offline) await Shopping.FlushAsync();
+    }
+
+    // The connection is back: check who is signed in (the saved copy may be out of date) and send what was done offline.
+    private async void OnCameOnline()
+    {
+        await Session.RefreshAsync();
+        if (Session.IsSignedIn && !Session.Offline) await Shopping.FlushAsync();
     }
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => StateHasChanged();
@@ -59,5 +76,7 @@
     {
         Session.Changed -= StateHasChanged;
         Nav.LocationChanged -= OnLocationChanged;
+        Pwa.CameOnline -= OnCameOnline;
+        Session.LoggedOut -= Shopping.Reset;
     }
 }

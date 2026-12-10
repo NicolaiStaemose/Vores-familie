@@ -23,8 +23,9 @@ Forslag, der er aftalt som mulige senere tilføjelser: madplan fylder indkøbsli
 ## Stack (bekræftet af Nicolai)
 
 - C#, ASP.NET Core WebAPI, Blazor WebAssembly som PWA
-- Azure SQL (gratis udgave) i Azure. SQLite kun lokalt til tests og udvikling
-- Hosting i Azure Container Apps. Docker Compose lokalt
+- Det skal være gratis at køre. Opret ikke noget i Azure, der kan koste penge, og få Nicolais godkendelse, før der oprettes ressourcer
+- SQLite som database, både lokalt og i Azure
+- Hosting i Azure App Service, gratis F1-plan (Windows, Sweden Central). Docker Compose lokalt
 - Brug .NET 10 (LTS), hvis den er installeret. .NET 8 slutter support i november 2026. Tjek `dotnet --version`
 - Installeret PWA, ikke Play Store. En Play-skal (Trusted Web Activity) kan tilføjes senere uden at ændre appen
 
@@ -42,6 +43,8 @@ Frontend skal kunne skiftes ud, hvis Blazor ikke fungerer:
 - Login (cookies) og Web Push (VAPID) ligger i backend. Frontend har kun service worker og en subscribe-knap
 - Brug Blazor WASM, ikke Blazor Server
 
+De to containere og proxyen bruges i Docker Compose. I Azure (F1) er der kun én app: API'et viser også de statiske Blazor-filer, så origin stadig er den samme. API'et har ingen projektreference til Web, så frontenden kan stadig skiftes ud.
+
 ## Login, familier og rettigheder
 
 - ASP.NET Core Identity med cookie-login. Email og Google som ekstern udbyder
@@ -56,7 +59,7 @@ Frontend skal kunne skiftes ud, hvis Blazor ikke fungerer:
 
 - Google Calendar API med OAuth
 - Hold OAuth-appen på "In production" uden verificering. I "Testing" udløber refresh-tokens efter 7 dage, og synken stopper. Der kommer en advarselsside ved første login
-- Hemmeligheder (client secret, connection strings, VAPID-nøgler) hører ikke hjemme i repoet. Brug user-secrets lokalt og Key Vault eller Container Apps-secrets i Azure
+- Hemmeligheder (client secret, connection strings, VAPID-nøgler) hører ikke hjemme i repoet. Brug user-secrets lokalt og app settings på web appen i Azure
 
 ## Lektier
 
@@ -75,10 +78,14 @@ I appen:
 - Resten af ugeplanen vises som almindelige begivenheder i barnets kalender
 - Afkrydsning gemmes i appens egen database med kalender-id og begivenheds-id som nøgle. Google-begivenhederne ændres ikke
 
-## Azure SQL gratis udgave
+## Drift i Azure
 
-- Serverless og pauser, når den ikke bruges. Første kald efter pause kan tage op til et minut. Brug retry (`EnableRetryOnFailure`) og rimelig command timeout
-- Månedligt gratis kvantum er cirka 100.000 vCore-sekunder. Ved oprettelse vælges, om databasen pauser, når kvantummet er brugt, eller kører videre mod betaling. Tjek de aktuelle grænser i portalen
+Se `docs/azure.md`.
+
+- Database, krypteringsnøgler og daglige backups ligger i mappen `Storage:DataPath` på web appens disk, uden for udgivelsen
+- Disken er et netværksdrev, så SQLite må ikke bruge WAL
+- SQLite-skemaet opgraderes ved opstart og får kun tilføjet tabeller og kolonner. Omdøbning eller sletning kræver et særskilt trin
+- Azure SQL er valgt fra, fordi det gratis kvantum ikke rækker til en app, der åbnes mange gange om dagen. SQL Server-provideren og migrationerne findes stadig i koden
 
 ## Faser
 
@@ -98,6 +105,4 @@ Byg fase for fase, og få noget brugbart ud efter hver. Skriv tests til domænel
 
 ## Åbne beslutninger
 
-- Azure-abonnement, resource group og region
-- Domænenavn og HTTPS til appen (Container Apps giver HTTPS på standarddomæne)
 - Præcis rettighedsmodel for voksne, der ikke er admin

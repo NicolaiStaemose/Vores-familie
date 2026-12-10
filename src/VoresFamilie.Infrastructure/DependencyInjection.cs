@@ -8,19 +8,25 @@ namespace VoresFamilie.Infrastructure;
 
 public static class DependencyInjection
 {
-    /// <summary>Database:Provider = Sqlite (default, local/tests) or SqlServer (Azure SQL). Connection string: ConnectionStrings:Default.</summary>
+    /// <summary>
+    /// Database:Provider = Sqlite (default) or SqlServer. Connection string: ConnectionStrings:Default.
+    /// With Storage:DataPath (Azure) the SQLite file lives there and is backed up daily.
+    /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config)
     {
         var provider = config["Database:Provider"] ?? "Sqlite";
         var cs = config.GetConnectionString("Default");
+        var sqlServer = provider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase);
+        var dataFolder = sqlServer ? null : DataFolder.From(config);
+        var sqlite = cs ?? $"Data Source={(dataFolder is null ? DataFolder.DatabaseFile : Path.Combine(dataFolder, DataFolder.DatabaseFile))}";
 
         services.AddDbContext<AppDbContext>(o =>
         {
-            if (provider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase))
+            if (sqlServer)
                 o.UseSqlServer(cs ?? throw new InvalidOperationException("ConnectionStrings:Default mangler."),
                     s => { s.EnableRetryOnFailure(); s.CommandTimeout(90); });
             else
-                o.UseSqlite(cs ?? "Data Source=vores-familie.db");
+                o.UseSqlite(sqlite);
         });
 
         services.AddScoped<IFamilyRepository, FamilyRepository>();
@@ -40,6 +46,13 @@ public static class DependencyInjection
         services.AddScoped<ShoppingService>();
         services.AddScoped<MealPlanService>();
         services.AddScoped<CleaningService>();
+        services.AddScoped<IPushRepository, PushRepository>();
+        services.AddScoped<PushService>();
+        services.AddScoped<DigestService>();
+        services.AddScoped<PushDispatcher>();
+        // Push:PublicKey/PrivateKey (see docs/push.md). Without them the reminders are switched off.
+        services.AddSingleton<IPushSender, WebPushSender>();
+        services.AddHostedService<PushHostedService>();
 
         // Google:Mode=Fake runs the calendar features against an in-memory Google (no Google Cloud project needed).
         if (string.Equals(config["Google:Mode"], "Fake", StringComparison.OrdinalIgnoreCase))
@@ -61,6 +74,12 @@ public static class DependencyInjection
             services.AddSingleton<IGoogleCalendarGateway, GoogleCalendarGateway>();
         }
         services.AddHostedService<CalendarSyncHostedService>();
+
+        if (dataFolder is not null)
+        {
+            services.AddSingleton(sp => new SqliteBackup(sqlite, Path.Combine(dataFolder, "backups"), sp.GetRequiredService<IClock>()));
+            services.AddHostedService<SqliteBackupHostedService>();
+        }
         return services;
     }
 
@@ -73,13 +92,15 @@ public static class DependencyInjection
         {
             await db.Database.EnsureCreatedAsync();
             await AddMissingSqliteObjectsAsync(db);
+            // EF creates new files in WAL mode, which does not work on a network disk (App Service's home folder is one).
+            await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=DELETE;");
         }
     }
 
     /// <summary>
     /// EnsureCreated does nothing when the SQLite file already exists, so a dev database from an earlier phase would miss
-    /// new tables. Run the CREATE statements for tables/indexes that are not there yet (SQLite is for local use only;
-    /// Azure SQL uses real migrations).
+    /// new tables. Run the CREATE statements for tables/indexes that are not there yet. This only ADDS things; a renamed
+    /// or removed column needs its own upgrade step (SQL Server uses real migrations).
     /// </summary>
     private static async Task AddMissingSqliteObjectsAsync(AppDbContext db)
     {

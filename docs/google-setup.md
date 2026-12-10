@@ -45,9 +45,9 @@ dotnet user-secrets set "Google:Mode" "Real"
 
 Kopiér `.env.example` til `.env` og udfyld `GOOGLE_CALENDAR_CLIENT_ID` og `GOOGLE_CALENDAR_CLIENT_SECRET`. Tilføj redirect-URI'en `http://localhost:8080/api/google/callback`.
 
-### Azure (senere)
+### Azure
 
-Gem værdierne som Container Apps-secrets/Key Vault og sæt `Google__Calendar__ClientId` og `Google__Calendar__ClientSecret`.
+Læg værdierne på web appen med `deploy/azure/set-secrets.ps1 -GoogleCalendarClientId '...' -GoogleCalendarClientSecret '...'` (se [azure.md](azure.md)).
 
 ## 5. Forbind i appen
 

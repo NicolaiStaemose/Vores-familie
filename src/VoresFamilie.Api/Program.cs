@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
@@ -9,6 +9,15 @@ using VoresFamilie.Api;
 using VoresFamilie.Application;
 using VoresFamilie.Domain;
 using VoresFamilie.Infrastructure;
+
+// `dotnet run --project src/VoresFamilie.Api -- generate-vapid` prints a key pair for push notifications and exits.
+if (args.Contains("generate-vapid"))
+{
+    var (publicKey, privateKey) = WebPushSender.GenerateKeys();
+    Console.WriteLine($"Push:PublicKey  = {publicKey}");
+    Console.WriteLine($"Push:PrivateKey = {privateKey}");
+    return;
+}
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,10 +30,16 @@ builder.Services.AddOpenApi(o => o.AddSchemaTransformer((schema, context, _) =>
 }));
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// Google refresh tokens are encrypted with these keys; they must survive restarts (a volume in Docker, Key Vault/Blob later in Azure).
-builder.Services.AddDataProtection()
-    .SetApplicationName("VoresFamilie")
-    .PersistKeysToFileSystem(new DirectoryInfo(builder.Configuration["DataProtection:KeysPath"] ?? Path.Combine(builder.Environment.ContentRootPath, "keys")));
+// Google refresh tokens and cookies are encrypted with these keys; they must survive restarts.
+// A folder: DataProtection:KeysPath (a volume in Docker) or Storage:DataPath/keys (Azure); otherwise the database on SQL Server.
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("VoresFamilie");
+var keysPath = builder.Configuration["DataProtection:KeysPath"];
+if (keysPath is null && DataFolder.From(builder.Configuration) is { } dataFolder)
+    keysPath = Path.Combine(dataFolder, "keys");
+if (keysPath is null && builder.Configuration["Database:Provider"] == "SqlServer")
+    dataProtection.PersistKeysToDbContext<VoresFamilie.Infrastructure.AppDbContext>();
+else
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath ?? Path.Combine(builder.Environment.ContentRootPath, "keys")));
 
 builder.Services
     .AddIdentity<IdentityUser, IdentityRole>(o =>
@@ -89,6 +104,7 @@ var app = builder.Build();
 app.UseForwardedHeaders();
 app.UseCors();
 app.UseExceptionMapping();
+if (app.HasWebApp()) app.UseWebApp();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -101,6 +117,8 @@ app.MapFamilyEndpoints();
 app.MapCalendarEndpoints();
 app.MapDailyEndpoints();
 app.MapHouseholdEndpoints();
+app.MapPushEndpoints();
+if (app.HasWebApp()) app.MapWebApp();
 
 if (!string.IsNullOrEmpty(devFrontend))
 {
