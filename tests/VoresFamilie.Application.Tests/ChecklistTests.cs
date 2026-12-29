@@ -47,6 +47,11 @@ internal sealed class MemPoints : IPointRepository
         Task.FromResult(Entries.FirstOrDefault(e => e.FamilyId == familyId && e.SourceKey == key));
     public Task AddAsync(PointEntry e, CancellationToken ct = default) { Entries.Add(e); return Task.CompletedTask; }
     public Task RemoveAsync(PointEntry e, CancellationToken ct = default) { Entries.Remove(e); return Task.CompletedTask; }
+    public List<StreakDay> Days { get; } = [];
+    public Task<IReadOnlyList<StreakDay>> GetStreakDaysAsync(Guid memberId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<StreakDay>>(Days.Where(d => d.MemberId == memberId).ToList());
+    public Task AddStreakDayAsync(StreakDay d, CancellationToken ct = default) { Days.Add(d); return Task.CompletedTask; }
+    public Task RemoveStreakDayAsync(StreakDay d, CancellationToken ct = default) { Days.Remove(d); return Task.CompletedTask; }
     public Task SaveChangesAsync(CancellationToken ct = default) => Task.CompletedTask;
 }
 

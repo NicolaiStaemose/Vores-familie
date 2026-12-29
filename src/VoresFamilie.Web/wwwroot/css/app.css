@@ -490,3 +490,4 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .points-line button{white-space:nowrap}
 .vf label.points-check{display:flex;flex-direction:row;align-items:center;gap:8px}
 .vf label.points-check input{width:auto}
+.streak{display:block;margin-top:6px}

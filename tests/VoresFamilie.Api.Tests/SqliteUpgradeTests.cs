@@ -56,7 +56,7 @@ public class SqliteUpgradeTests(ApiFactory factory) : IClassFixture<ApiFactory>
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             await db.Database.ExecuteSqlRawAsync("DROP TABLE PointEntries");
-            foreach (var table in new[] { "Rewards", "Redemptions", "SavingGoals" })
+            foreach (var table in new[] { "Rewards", "Redemptions", "SavingGoals", "StreakDays" })
 #pragma warning disable EF1002 // table names are constants from this test
                 await db.Database.ExecuteSqlRawAsync($"DROP TABLE {table}");
 #pragma warning restore EF1002
@@ -75,6 +75,7 @@ public class SqliteUpgradeTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Empty(await db2.Rewards.ToListAsync());
         Assert.Empty(await db2.Redemptions.ToListAsync());
         Assert.Empty(await db2.SavingGoals.ToListAsync());
+        Assert.Empty(await db2.StreakDays.ToListAsync());
         Assert.Empty(await db2.CleaningTasks.ToListAsync());
         Assert.Empty(await db2.ChecklistItems.ToListAsync());
     }

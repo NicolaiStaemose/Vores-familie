@@ -35,6 +35,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     public DbSet<Reward> Rewards => Set<Reward>();
     public DbSet<Redemption> Redemptions => Set<Redemption>();
     public DbSet<SavingGoal> SavingGoals => Set<SavingGoal>();
+    public DbSet<StreakDay> StreakDays => Set<StreakDay>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -246,6 +247,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             e.HasKey(g => g.MemberId);
             e.Property(g => g.MemberId).ValueGeneratedNever();
         });
+
+        b.Entity<StreakDay>(e => e.HasKey(d => new { d.MemberId, d.Date }));
 
         b.Entity<GoogleConnection>(e =>
         {

@@ -956,6 +956,22 @@ namespace VoresFamilie.Infrastructure.Migrations
                     b.ToTable("ShoppingItems");
                 });
 
+            modelBuilder.Entity("VoresFamilie.Domain.StreakDay", b =>
+                {
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("MemberId", "Date");
+
+                    b.ToTable("StreakDays");
+                });
+
             modelBuilder.Entity("VoresFamilie.Domain.TodoItem", b =>
                 {
                     b.Property<Guid>("Id")

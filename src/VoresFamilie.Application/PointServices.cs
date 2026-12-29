@@ -9,6 +9,9 @@ public interface IPointRepository
     Task<PointEntry?> FindBySourceAsync(Guid familyId, string sourceKey, CancellationToken ct = default);
     Task AddAsync(PointEntry entry, CancellationToken ct = default);
     Task RemoveAsync(PointEntry entry, CancellationToken ct = default);
+    Task<IReadOnlyList<StreakDay>> GetStreakDaysAsync(Guid memberId, CancellationToken ct = default);
+    Task AddStreakDayAsync(StreakDay day, CancellationToken ct = default);
+    Task RemoveStreakDayAsync(StreakDay day, CancellationToken ct = default);
     Task SaveChangesAsync(CancellationToken ct = default);
 }
 
@@ -16,11 +19,14 @@ public sealed record PointEntryDto(Guid Id, int Amount, DateOnly Date, PointSour
 
 /// <summary>History holds the newest lines only; the balance counts them all.</summary>
 public sealed record PointAccountDto(Guid MemberId, string MemberName, int Balance, bool CanManage, IReadOnlyList<PointEntryDto> History,
-    RewardDto? Goal = null);
+    RewardDto? Goal = null, StreakDto? Streak = null);
+
+/// <summary>FreeDayUsed: a day was missed within the last week, so the next miss breaks the row.</summary>
+public sealed record StreakDto(int Days, int DaysToBonus, int Bonus, bool FreeDayUsed);
 
 public sealed record GivePraiseRequest(Guid MemberId, int Points, string Note);
 
-public sealed class PointService(IFamilyRepository families, IPointRepository points, IRewardRepository rewards, IClock clock)
+public sealed class PointService(IFamilyRepository families, IPointRepository points, IRewardRepository rewards, IChecklistRepository checklist, IClock clock)
 {
     public const int HistoryLength = 30;
 
@@ -64,7 +70,8 @@ public sealed class PointService(IFamilyRepository families, IPointRepository po
                 family.Members.FirstOrDefault(m => m.Id == e.CreatedByMemberId)?.DisplayName, e.IsRevoked))
             .ToList();
         return new PointAccountDto(target.Id, target.DisplayName, entries.Where(e => !e.IsRevoked).Sum(e => e.Amount),
-            PointRules.CanManage(me), history, await GoalAsync(family.Id, target.Id, ct));
+            PointRules.CanManage(me), history, await GoalAsync(family.Id, target.Id, ct),
+            await StreakAsync(family.Id, target.Id, ct));
     }
 
     private async Task<RewardDto?> GoalAsync(Guid familyId, Guid memberId, CancellationToken ct) =>
@@ -72,6 +79,16 @@ public sealed class PointService(IFamilyRepository families, IPointRepository po
         && await rewards.GetRewardAsync(goal.RewardId, ct) is { IsActive: true } reward && reward.FamilyId == familyId
             ? new RewardDto(reward.Id, reward.Name, reward.Icon, reward.Price, reward.IsActive)
             : null;
+
+    // Only shown to children who have routines, or who have had a row going.
+    private async Task<StreakDto?> StreakAsync(Guid familyId, Guid memberId, CancellationToken ct)
+    {
+        var days = await points.GetStreakDaysAsync(memberId, ct);
+        var routines = (await checklist.GetItemsAsync(familyId, ct)).Where(i => i.Kind == ChecklistKind.Routine && i.MemberId == memberId).ToList();
+        if (days.Count == 0 && routines.Count == 0) return null;
+        var streak = StreakRules.Calculate(days.Select(d => d.Date).ToHashSet(), date => routines.Any(r => r.IsDueOn(date)), FamilyClock.Today(clock));
+        return new StreakDto(streak.Days, streak.DaysToBonus, StreakRules.Bonus, streak.FreeDayUsed);
+    }
 
     private static FamilyMember Child(Family family, Guid memberId)
     {

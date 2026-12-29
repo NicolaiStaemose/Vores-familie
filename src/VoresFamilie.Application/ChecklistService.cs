@@ -129,18 +129,52 @@ public sealed class ChecklistService(IFamilyRepository families, IChecklistRepos
             return;
         }
 
-        var routineKey = $"routine:{item.MemberId}:{item.Part}:{date:yyyy-MM-dd}";
+        var childId = item.MemberId!.Value;
+        var routines = (await checklist.GetItemsAsync(family.Id, ct))
+            .Where(i => i.Kind == ChecklistKind.Routine && i.MemberId == childId).ToList();
+        var dueToday = routines.Where(i => i.IsDueOn(date)).ToList();
+        var ticked = (await checklist.GetChecksAsync(dueToday.Select(i => i.Id).ToList(), date, ct)).Select(c => c.ItemId).ToHashSet();
+
+        var routineKey = $"routine:{childId}:{item.Part}:{date:yyyy-MM-dd}";
         if (!done)
-        {
             await points.WithdrawAsync(family.Id, routineKey, ct);
-            return;
+        else if (dueToday.Where(i => i.Part == item.Part).All(i => ticked.Contains(i.Id)))
+            await points.AwardAsync(family, childId, PointRules.Routine, date, PointSource.Routine, routineKey,
+                item.Part == RoutinePart.Morning ? "Morgenrutine" : "Aftenrutine", me.Id, clock, ct);
+
+        var allDone = dueToday.All(i => ticked.Contains(i.Id));
+        if (!done || allDone) await UpdateStreakAsync(family, me, childId, date, done, routines, ct);
+    }
+
+    /// <summary>Records or removes the finished day, and books the streak bonuses that follow from it.</summary>
+    private async Task UpdateStreakAsync(Family family, FamilyMember me, Guid childId, DateOnly date, bool completed,
+        IReadOnlyList<ChecklistItem> routines, CancellationToken ct)
+    {
+        var days = (await points.GetStreakDaysAsync(childId, ct)).ToList();
+        var existing = days.FirstOrDefault(d => d.Date == date);
+        if (completed && existing is null)
+        {
+            var day = StreakDay.Create(family.Id, childId, date);
+            await points.AddStreakDayAsync(day, ct);
+            days.Add(day);
         }
-        var steps = (await checklist.GetItemsAsync(family.Id, ct))
-            .Where(i => SameGroup(i, item.Kind, item.Part, item.MemberId) && i.IsDueOn(date))
-            .Select(i => i.Id).ToList();
-        if ((await checklist.GetChecksAsync(steps, date, ct)).Count < steps.Count) return;
-        await points.AwardAsync(family, item.MemberId!.Value, PointRules.Routine, date, PointSource.Routine, routineKey,
-            item.Part == RoutinePart.Morning ? "Morgenrutine" : "Aftenrutine", me.Id, clock, ct);
+        else if (!completed && existing is not null)
+        {
+            await points.RemoveStreakDayAsync(existing, ct);
+            days.Remove(existing);
+        }
+
+        var today = FamilyClock.Today(clock);
+        var streak = StreakRules.Calculate(days.Select(d => d.Date).ToHashSet(), d => routines.Any(r => r.IsDueOn(d)), today);
+        // Only today and yesterday can still change; older bonuses stay, even if the routines have been edited since.
+        foreach (var day in new[] { today.AddDays(-1), today })
+        {
+            var key = $"streak:{childId}:{day:yyyy-MM-dd}";
+            if (streak.BonusDates.Contains(day))
+                await points.AwardAsync(family, childId, StreakRules.Bonus, day, PointSource.Streak, key,
+                    "Bonus for dage i træk", me.Id, clock, ct);
+            else await points.WithdrawAsync(family.Id, key, ct);
+        }
     }
 
     // ---- helpers ----

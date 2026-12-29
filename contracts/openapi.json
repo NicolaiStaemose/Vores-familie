@@ -3697,6 +3697,16 @@
                 "$ref": "#/components/schemas/RewardDto"
               }
             ]
+          },
+          "streak": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StreakDto"
+              }
+            ]
           }
         }
       },
@@ -3751,7 +3761,8 @@
           "HouseholdTask",
           "Cleaning",
           "Praise",
-          "Redemption"
+          "Redemption",
+          "Streak"
         ],
         "type": "string"
       },
@@ -4361,6 +4372,44 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "StreakDto": {
+        "required": [
+          "days",
+          "daysToBonus",
+          "bonus",
+          "freeDayUsed"
+        ],
+        "type": "object",
+        "properties": {
+          "days": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "daysToBonus": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "bonus": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "freeDayUsed": {
+            "type": "boolean"
           }
         }
       },

@@ -111,6 +111,17 @@ internal sealed class PointRepository(AppDbContext db) : IPointRepository
         return Task.CompletedTask;
     }
 
+    public async Task<IReadOnlyList<StreakDay>> GetStreakDaysAsync(Guid memberId, CancellationToken ct = default) =>
+        await db.StreakDays.Where(d => d.MemberId == memberId).ToListAsync(ct);
+
+    public async Task AddStreakDayAsync(StreakDay day, CancellationToken ct = default) => await db.StreakDays.AddAsync(day, ct);
+
+    public Task RemoveStreakDayAsync(StreakDay day, CancellationToken ct = default)
+    {
+        db.StreakDays.Remove(day);
+        return Task.CompletedTask;
+    }
+
     public Task SaveChangesAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
 }
 

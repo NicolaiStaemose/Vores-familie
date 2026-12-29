@@ -40,7 +40,7 @@ public class RewardServiceTests
         public Setup()
         {
             Rewards = new RewardService(Env.Base.Families, Repo, Env.Points, Env.Base.Time);
-            Points = new PointService(Env.Base.Families, Env.Points, Repo, Env.Base.Time);
+            Points = new PointService(Env.Base.Families, Env.Points, Repo, new MemChecklist(), Env.Base.Time);
         }
 
         public Task<RewardDto> AddAsync(int price = 20, string name = "Vælg aftensmaden", bool active = true) =>

@@ -1,6 +1,6 @@
 # Plan: pointsystem
 
-Status: fase 1 (optjening) og fase 2 (belønninger) er implementeret. Fase 3 er ikke.
+Status: fase 1 (optjening), fase 2 (belønninger) og fase 3 (streaks) er implementeret.
 
 ## Formål
 
@@ -34,6 +34,7 @@ Børnene optjener point på rutiner, daglige opgaver og rengøring og bruger dem
 - Én misset dag inden for 7 dage bryder ikke rækken, men tæller heller ikke med.
 - For hver 7 talte dage gives 20 bonuspoint.
 - I går kan stadig krydses af, så rækken brydes først, når den frist er udløbet.
+- Dage tælles fra udgivelsen af streaks. Tidligere dage er ikke med.
 
 ## Belønninger og opsparingsmål
 

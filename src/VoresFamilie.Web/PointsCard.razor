@@ -8,6 +8,14 @@
     <details class="checklist" @key="_account.MemberId">
         <summary>
             <strong>⭐ @_account.Balance point</strong> <span class="muted small">Se historik</span>
+            @if (_account.Streak is { } streak)
+            {
+                <span class="streak small">
+                    🔥 <strong>@(streak.Days == 1 ? "1 dag" : $"{streak.Days} dage") i træk</strong> ·
+                    @(streak.DaysToBonus == 1 ? "1 dag" : $"{streak.DaysToBonus} dage") til +@streak.Bonus point
+                    @if (streak.FreeDayUsed) { <text> · Fridagen er brugt</text> }
+                </span>
+            }
             @if (_account.Goal is { } goal) { <GoalBar Goal="goal" Balance="_account.Balance" /> }
         </summary>
         <p class="points-empty"><a href="beloninger">Belønninger og mål</a></p>
