@@ -1,6 +1,6 @@
 # Plan: pointsystem
 
-Status: fase 1 (optjening) er implementeret. Fase 2 og 3 er ikke.
+Status: fase 1 (optjening) og fase 2 (belønninger) er implementeret. Fase 3 er ikke.
 
 ## Formål
 

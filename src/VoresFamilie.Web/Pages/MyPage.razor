@@ -55,6 +55,10 @@
 @if (!_fromCopy && _checklist is { CanTickDate: false }) { <p class="muted small">Denne dag kan kun ses, ikke krydses af.</p> }
 
 @if (!_fromCopy && _who is { Role: Role.Barn } child) { <PointsCard MemberId="child.Id" Version="_pointsVersion" /> }
+@if (!_fromCopy && _waiting > 0 && _who?.Id == Session.Family.Me.Id)
+{
+    <div class="card"><div class="row"><span>🎁 <strong>@(_waiting == 1 ? "1 belønning venter" : $"{_waiting} belønninger venter")</strong></span><a href="beloninger">Se og godkend</a></div></div>
+}
 
 @if (Morning.Count > 0) { <ChecklistSection Title="Morgenrutine" Entries="Morning" Open="@(_day != DateTime.Today || DateTime.Now.Hour < 12)" Busy="_busy" OnToggle="ToggleAsync" /> }
 @if (Evening.Count > 0) { <ChecklistSection Title="Aftenrutine" Entries="Evening" Open="@(_day != DateTime.Today || DateTime.Now.Hour >= 12)" Busy="_busy" OnToggle="ToggleAsync" /> }
@@ -130,6 +134,7 @@ else
     private DateTime _day = DateTime.Today;
     private bool _loading = true, _loadingDay, _saved, _fromCopy, _watching;
     private int _pointsVersion;
+    private int _waiting;
     private DateTimeOffset _savedAt;
     private DateTime _copyDay;
     private string? _error;
@@ -238,6 +243,7 @@ else
             _calendars = all.Where(c => c.Kind == CalendarKind.Family || c.OwnerMemberId == _who?.Id).OrderBy(c => c.Name).ToList();
             _homework = _who is null ? [] :
                 (await Api.ListHomeworkAsync(Dk.Local(DateTime.Today.AddDays(-7)), Dk.Local(DateTime.Today.AddDays(15)), _who.Id)).ToList();
+            await LoadWaitingAsync();
             await LoadCleaningAsync();
             await LoadDayAsync();
             await SaveCopyAsync();
@@ -267,6 +273,17 @@ else
             return (await Api.ListMealsAsync(date, date)).FirstOrDefault();
         }
         catch (Exception) { return null; }
+    }
+
+    // Adults are told on their own page when a child is waiting for an answer.
+    private async Task LoadWaitingAsync()
+    {
+        try
+        {
+            var rewards = await Api.GetRewardsAsync();
+            _waiting = rewards.CanManage ? rewards.Redemptions.Count(r => r.Status == RedemptionStatus.Pending) : 0;
+        }
+        catch (Exception) { _waiting = 0; }
     }
 
     private async Task LoadCleaningAsync()

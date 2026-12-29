@@ -46,7 +46,7 @@ Se [docs/google-setup.md](docs/google-setup.md). I Development kører API'et som
 
 ## Point
 
-Børn optjener point på rutiner, daglige opgaver og rengøring, og voksne kan give ros. Saldo og historik står på Min side. Se [docs/points.md](docs/points.md).
+Børn optjener point på rutiner, daglige opgaver og rengøring, og voksne kan give ros. Saldo og historik står på Min side. Voksne opretter belønninger (Mere → Belønninger); børn vælger et opsparingsmål og indløser, og en voksen godkender. Se [docs/points.md](docs/points.md).
 
 ## Madplan, indkøb og rengøring
 

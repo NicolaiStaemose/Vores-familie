@@ -1,0 +1,222 @@
+@page "/beloninger"
+@inherits SessionComponent
+@inject IApiClient Api
+@inject IJSRuntime JS
+@inject Emojis Emojis
+
+@if (!Session.IsSignedIn)
+{
+    <Login ReturnUrl="/beloninger" />
+    return;
+}
+@if (Session.Family is null)
+{
+    <p>Opret eller join en familie først.</p>
+    return;
+}
+
+<h1>Belønninger</h1>
+
+@if (_error is not null) { <p class="error">@_error</p> }
+
+@if (_data is null)
+{
+    @if (_error is null) { <p class="muted">Henter…</p> }
+    return;
+}
+
+@if (_data.Balance is { } balance)
+{
+    <div class="card">
+        <strong>⭐ Du har @balance point</strong>
+        @if (_data.Rewards.FirstOrDefault(r => r.Id == _data.GoalRewardId) is { } goal)
+        {
+            <GoalBar Goal="goal" Balance="balance" />
+        }
+        else if (_data.Rewards.Count > 0)
+        {
+            <p class="muted small">Vælg et mål herunder, så kan du se, hvor langt du er.</p>
+        }
+    </div>
+}
+
+@if (_data.CanManage && Pending.Count > 0)
+{
+    <section class="card">
+        <h2>Venter på godkendelse</h2>
+        @foreach (var r in Pending)
+        {
+            <div class="points-line" @key="r.Id">
+                <span class="text">
+                    <span class="title">@Emojis.Show(r.Icon) @r.Name</span>
+                    <span class="meta">@r.MemberName · @r.Price point · @Dk.DateTimeText(r.RequestedAt)</span>
+                </span>
+                <button class="primary" disabled="@_busy" @onclick="() => DecideAsync(r, true)">Godkend</button>
+                <button class="link danger" disabled="@_busy" @onclick="() => DecideAsync(r, false)">Afvis</button>
+            </div>
+        }
+    </section>
+}
+
+@if (_data.Rewards.Count == 0)
+{
+    <div class="card"><p>Der er ingen belønninger endnu.@(_data.CanManage ? " Opret den første herunder." : " Spørg de voksne.")</p></div>
+}
+else
+{
+    <section class="card">
+        @foreach (var r in _data.Rewards)
+        {
+            <div class="points-line" @key="r.Id">
+                <span class="reward-icon" aria-hidden="true">@Emojis.Show(r.Icon)</span>
+                <span class="text">
+                    <span class="title">@r.Name</span>
+                    <span class="meta">@r.Price point@(r.IsActive ? "" : " · Skjult for børnene")</span>
+                </span>
+                @if (_data.Balance is { } have)
+                {
+                    <button class="link" disabled="@_busy" @onclick="() => SetGoalAsync(r)">@(_data.GoalRewardId == r.Id ? "★ Mit mål" : "☆ Vælg som mål")</button>
+                    <button class="primary" disabled="@(_busy || have < r.Price)" @onclick="() => RedeemAsync(r)">Indløs</button>
+                }
+                @if (_data.CanManage)
+                {
+                    <button class="link" aria-label="Redigér" @onclick="() => Edit(r)">✎</button>
+                    <button class="link danger" aria-label="Slet" disabled="@_busy" @onclick="() => DeleteAsync(r)">✕</button>
+                }
+            </div>
+        }
+    </section>
+}
+
+@if (_data.CanManage)
+{
+    @if (_form is null)
+    {
+        <button class="primary" @onclick="() => _form = new Form()">+ Ny belønning</button>
+    }
+    else
+    {
+        <section class="card">
+            <h2>@(_form.Id is null ? "Ny belønning" : "Redigér belønning")</h2>
+            <label>Navn <input @bind="_form.Name" maxlength="100" placeholder="Fx vælg aftensmaden" /></label>
+            <div>
+                Ikon
+                <div class="emoji-grid" role="group" aria-label="Vælg ikon">
+                    @foreach (var e in Palette.Where(Emojis.CanShow))
+                    {
+                        <button type="button" class="emoji @(_form.Icon == e ? "on" : "")" aria-pressed="@(_form.Icon == e)" @onclick="() => _form.Icon = e">@e</button>
+                    }
+                </div>
+            </div>
+            <label>Pris i point <input type="number" min="1" max="10000" @bind="_form.Price" /></label>
+            <label class="points-check"><input type="checkbox" @bind="_form.IsActive" /> Kan ses af børnene</label>
+            @if (_formError is not null) { <p class="error">@_formError</p> }
+            <div class="row">
+                <button class="primary" disabled="@_busy" @onclick="SaveAsync">Gem</button>
+                <button class="link" @onclick="() => _form = null">Annullér</button>
+            </div>
+        </section>
+    }
+}
+
+@if (Decided.Count > 0)
+{
+    <details class="checklist">
+        <summary><strong>Tidligere anmodninger</strong></summary>
+        @foreach (var r in Decided)
+        {
+            <div class="points-line" @key="r.Id">
+                <span class="text">
+                    <span class="title">@Emojis.Show(r.Icon) @r.Name</span>
+                    <span class="meta">@(_data.CanManage ? r.MemberName + " · " : "")@r.Price point · @(r.Status == RedemptionStatus.Approved ? "Godkendt" : "Afvist")</span>
+                </span>
+            </div>
+        }
+    </details>
+}
+
+@code {
+    private sealed class Form
+    {
+        public Guid? Id;
+        public string Name = "";
+        public string Icon = "🎁";
+        public int Price = 50;
+        public bool IsActive = true;
+    }
+
+    private static readonly string[] Palette =
+    [
+        "🎁", "🍕", "🍦", "🍿", "🎬", "🎮", "📱", "🎡", "🏊", "⚽", "🚲", "🎨", "📚", "🧸", "🌙", "🍳", "🚗", "💰",
+    ];
+
+    private RewardOverviewDto? _data;
+    private Form? _form;
+    private bool _busy;
+    private string? _error, _formError;
+
+    private List<RedemptionDto> Pending => _data?.Redemptions.Where(r => r.Status == RedemptionStatus.Pending).ToList() ?? [];
+    private List<RedemptionDto> Decided => _data?.Redemptions.Where(r => r.Status != RedemptionStatus.Pending).ToList() ?? [];
+
+    protected override async Task OnSignedInAsync()
+    {
+        if (Session.Family is null) return;
+        await Emojis.InitAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try { _data = await Api.GetRewardsAsync(); }
+        catch (Exception ex) { _error = Session.ErrorMessage(ex); }
+    }
+
+    // Every change is followed by a reload, so balance, goal and requests always match the server.
+    private async Task RunAsync(Func<Task> change)
+    {
+        _busy = true; _error = null;
+        try { await change(); }
+        catch (Exception ex) { _error = Session.ErrorMessage(ex); }
+        await LoadAsync();
+        _busy = false;
+    }
+
+    private Task SetGoalAsync(RewardDto r) =>
+        RunAsync(() => Api.SetSavingGoalAsync(new SetGoalRequest { RewardId = _data!.GoalRewardId == r.Id ? null : r.Id }));
+
+    private async Task RedeemAsync(RewardDto r)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Indløs \"{r.Name}\" for {r.Price} point?")) return;
+        await RunAsync(() => Api.RedeemRewardAsync(r.Id));
+    }
+
+    private Task DecideAsync(RedemptionDto r, bool approve) =>
+        RunAsync(() => Api.DecideRedemptionAsync(r.Id, new DecideRedemptionRequest { Approve = approve }));
+
+    private void Edit(RewardDto r)
+    {
+        _formError = null;
+        _form = new Form { Id = r.Id, Name = r.Name, Icon = r.Icon, Price = r.Price, IsActive = r.IsActive };
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_form is null) return;
+        _busy = true; _formError = null;
+        var body = new SaveRewardRequest { Name = _form.Name, Icon = _form.Icon, Price = _form.Price, IsActive = _form.IsActive };
+        try
+        {
+            if (_form.Id is null) await Api.CreateRewardAsync(body); else await Api.UpdateRewardAsync(_form.Id.Value, body);
+            _form = null;
+            await LoadAsync();
+        }
+        catch (Exception ex) { _formError = Session.ErrorMessage(ex); }
+        finally { _busy = false; }
+    }
+
+    private async Task DeleteAsync(RewardDto r)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Slet \"{r.Name}\"?")) return;
+        await RunAsync(() => Api.DeleteRewardAsync(r.Id));
+    }
+}

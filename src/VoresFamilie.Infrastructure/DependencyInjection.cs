@@ -38,6 +38,8 @@ public static class DependencyInjection
         services.AddScoped<HomeworkService>();
         services.AddScoped<IPointRepository, PointRepository>();
         services.AddScoped<PointService>();
+        services.AddScoped<IRewardRepository, RewardRepository>();
+        services.AddScoped<RewardService>();
         services.AddScoped<IChecklistRepository, ChecklistRepository>();
         services.AddScoped<ITodoRepository, TodoRepository>();
         services.AddScoped<ChecklistService>();

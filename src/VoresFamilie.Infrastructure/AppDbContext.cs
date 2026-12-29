@@ -32,6 +32,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
     public DbSet<CleaningTask> CleaningTasks => Set<CleaningTask>();
     public DbSet<PointEntry> PointEntries => Set<PointEntry>();
+    public DbSet<Reward> Rewards => Set<Reward>();
+    public DbSet<Redemption> Redemptions => Set<Redemption>();
+    public DbSet<SavingGoal> SavingGoals => Set<SavingGoal>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -215,6 +218,33 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             e.Property(p => p.CreatedAt).HasConversion(UtcTicks);
             e.HasIndex(p => new { p.FamilyId, p.SourceKey }).IsUnique();
             e.HasIndex(p => new { p.FamilyId, p.MemberId });
+        });
+
+        b.Entity<Reward>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedNever();
+            e.Property(r => r.Name).HasMaxLength(Reward.MaxNameLength).IsRequired();
+            e.Property(r => r.Icon).HasMaxLength(ChecklistIcons.MaxLength).IsRequired();
+            e.HasIndex(r => r.FamilyId);
+        });
+
+        b.Entity<Redemption>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedNever();
+            e.Property(r => r.Name).HasMaxLength(Reward.MaxNameLength).IsRequired();
+            e.Property(r => r.Icon).HasMaxLength(ChecklistIcons.MaxLength).IsRequired();
+            e.Property(r => r.Status).HasConversion<int>().IsConcurrencyToken(); // two adults cannot both decide
+            e.Property(r => r.RequestedAt).HasConversion(UtcTicks);
+            e.Property(r => r.DecidedAt).HasConversion(UtcTicksNullable);
+            e.HasIndex(r => r.FamilyId);
+        });
+
+        b.Entity<SavingGoal>(e =>
+        {
+            e.HasKey(g => g.MemberId);
+            e.Property(g => g.MemberId).ValueGeneratedNever();
         });
 
         b.Entity<GoogleConnection>(e =>

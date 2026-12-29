@@ -1,0 +1,12 @@
+@inject Emojis Emojis
+@* How far a child is towards the reward they are saving up for. *@
+
+<div class="goal">
+    <span class="small">@Emojis.Show(Goal.Icon) @Goal.Name: <strong>@Math.Clamp(Balance, 0, Goal.Price) af @Goal.Price point</strong>@(Balance >= Goal.Price ? " · Du har nok! 🎉" : "")</span>
+    <progress max="@Goal.Price" value="@Math.Clamp(Balance, 0, Goal.Price)"></progress>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RewardDto Goal { get; set; } = default!;
+    [Parameter, EditorRequired] public int Balance { get; set; }
+}

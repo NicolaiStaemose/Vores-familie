@@ -1,6 +1,6 @@
 namespace VoresFamilie.Domain;
 
-public enum PointSource { Routine, HouseholdTask, Cleaning, Praise }
+public enum PointSource { Routine, HouseholdTask, Cleaning, Praise, Redemption }
 
 /// <summary>
 /// One line in a child's point log; the balance is the sum of the lines that have not been revoked.

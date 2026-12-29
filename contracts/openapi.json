@@ -2251,6 +2251,198 @@
         }
       }
     },
+    "/api/rewards": {
+      "get": {
+        "tags": [
+          "Rewards"
+        ],
+        "operationId": "GetRewards",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewardOverviewDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Rewards"
+        ],
+        "operationId": "CreateReward",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRewardRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewardDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rewards/{id}": {
+      "put": {
+        "tags": [
+          "Rewards"
+        ],
+        "operationId": "UpdateReward",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRewardRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewardDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Rewards"
+        ],
+        "operationId": "DeleteReward",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/rewards/goal": {
+      "put": {
+        "tags": [
+          "Rewards"
+        ],
+        "operationId": "SetSavingGoal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetGoalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/rewards/{id}/redeem": {
+      "post": {
+        "tags": [
+          "Rewards"
+        ],
+        "operationId": "RedeemReward",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/rewards/redemptions/{id}": {
+      "put": {
+        "tags": [
+          "Rewards"
+        ],
+        "operationId": "DecideRedemption",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideRedemptionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/push/public-key": {
       "get": {
         "tags": [
@@ -2928,6 +3120,17 @@
           }
         }
       },
+      "DecideRedemptionRequest": {
+        "required": [
+          "approve"
+        ],
+        "type": "object",
+        "properties": {
+          "approve": {
+            "type": "boolean"
+          }
+        }
+      },
       "DishDto": {
         "required": [
           "id",
@@ -3484,6 +3687,16 @@
             "items": {
               "$ref": "#/components/schemas/PointEntryDto"
             }
+          },
+          "goal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RewardDto"
+              }
+            ]
           }
         }
       },
@@ -3537,7 +3750,8 @@
           "Routine",
           "HouseholdTask",
           "Cleaning",
-          "Praise"
+          "Praise",
+          "Redemption"
         ],
         "type": "string"
       },
@@ -3583,6 +3797,61 @@
           }
         }
       },
+      "RedemptionDto": {
+        "required": [
+          "id",
+          "memberId",
+          "memberName",
+          "name",
+          "icon",
+          "price",
+          "status",
+          "requestedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberName": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "price": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RedemptionStatus"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RedemptionStatus": {
+        "enum": [
+          "Pending",
+          "Approved",
+          "Rejected"
+        ],
+        "type": "string"
+      },
       "RegisterRequest": {
         "required": [
           "email",
@@ -3595,6 +3864,82 @@
           },
           "password": {
             "type": "string"
+          }
+        }
+      },
+      "RewardDto": {
+        "required": [
+          "id",
+          "name",
+          "icon",
+          "price",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "price": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RewardOverviewDto": {
+        "required": [
+          "canManage",
+          "balance",
+          "goalRewardId",
+          "rewards",
+          "redemptions"
+        ],
+        "type": "object",
+        "properties": {
+          "canManage": {
+            "type": "boolean"
+          },
+          "balance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "goalRewardId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "rewards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RewardDto"
+            }
+          },
+          "redemptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RedemptionDto"
+            }
           }
         }
       },
@@ -3820,6 +4165,37 @@
           }
         }
       },
+      "SaveRewardRequest": {
+        "required": [
+          "name",
+          "icon",
+          "price"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "icon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "price": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
       "SaveShoppingItemRequest": {
         "required": [
           "name",
@@ -3888,6 +4264,21 @@
         "properties": {
           "value": {
             "type": "boolean"
+          }
+        }
+      },
+      "SetGoalRequest": {
+        "required": [
+          "rewardId"
+        ],
+        "type": "object",
+        "properties": {
+          "rewardId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -4145,6 +4536,9 @@
     },
     {
       "name": "Points"
+    },
+    {
+      "name": "Rewards"
     },
     {
       "name": "Push"

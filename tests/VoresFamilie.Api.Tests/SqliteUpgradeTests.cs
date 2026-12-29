@@ -56,6 +56,10 @@ public class SqliteUpgradeTests(ApiFactory factory) : IClassFixture<ApiFactory>
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             await db.Database.ExecuteSqlRawAsync("DROP TABLE PointEntries");
+            foreach (var table in new[] { "Rewards", "Redemptions", "SavingGoals" })
+#pragma warning disable EF1002 // table names are constants from this test
+                await db.Database.ExecuteSqlRawAsync($"DROP TABLE {table}");
+#pragma warning restore EF1002
 #pragma warning disable EF1002 // column names are constants from this test
             foreach (var column in new[] { "Points", "CanUndo", "PreviousDoneOn", "PreviousDoneByMemberId" })
                 await db.Database.ExecuteSqlRawAsync($"ALTER TABLE CleaningTasks DROP COLUMN {column}");
@@ -68,6 +72,9 @@ public class SqliteUpgradeTests(ApiFactory factory) : IClassFixture<ApiFactory>
         using var after = factory.Services.CreateScope();
         var db2 = after.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.Empty(await db2.PointEntries.ToListAsync());
+        Assert.Empty(await db2.Rewards.ToListAsync());
+        Assert.Empty(await db2.Redemptions.ToListAsync());
+        Assert.Empty(await db2.SavingGoals.ToListAsync());
         Assert.Empty(await db2.CleaningTasks.ToListAsync());
         Assert.Empty(await db2.ChecklistItems.ToListAsync());
     }

@@ -6,7 +6,11 @@
 @if (_account is not null)
 {
     <details class="checklist" @key="_account.MemberId">
-        <summary><strong>⭐ @_account.Balance point</strong> <span class="muted small">Se historik</span></summary>
+        <summary>
+            <strong>⭐ @_account.Balance point</strong> <span class="muted small">Se historik</span>
+            @if (_account.Goal is { } goal) { <GoalBar Goal="goal" Balance="_account.Balance" /> }
+        </summary>
+        <p class="points-empty"><a href="beloninger">Belønninger og mål</a></p>
 
         @if (_error is not null) { <p class="error">@_error</p> }
 
@@ -29,10 +33,11 @@
                         @Dk.DayShort(e.Date.ToDateTime(TimeOnly.MinValue))
                         @if (e.Source == PointSource.Praise && e.CreatedByName is { } by) { <text> · Ros fra @by</text> }
                         @if (e.IsRevoked) { <text> · Fjernet</text> }
+                        @if (e.Source == PointSource.Redemption) { <text> · Indløst</text> }
                     </span>
                 </span>
-                <strong class="amount">+@e.Amount</strong>
-                @if (_account.CanManage && !e.IsRevoked)
+                <strong class="amount">@(e.Amount > 0 ? "+" : "")@e.Amount</strong>
+                @if (_account.CanManage && !e.IsRevoked && e.Source != PointSource.Redemption)
                 {
                     <button class="link danger" aria-label="Fjern point" disabled="@_busy" @onclick="() => RevokeAsync(e)">✕</button>
                 }

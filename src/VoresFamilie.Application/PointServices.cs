@@ -15,11 +15,12 @@ public interface IPointRepository
 public sealed record PointEntryDto(Guid Id, int Amount, DateOnly Date, PointSource Source, string Note, string? CreatedByName, bool IsRevoked);
 
 /// <summary>History holds the newest lines only; the balance counts them all.</summary>
-public sealed record PointAccountDto(Guid MemberId, string MemberName, int Balance, bool CanManage, IReadOnlyList<PointEntryDto> History);
+public sealed record PointAccountDto(Guid MemberId, string MemberName, int Balance, bool CanManage, IReadOnlyList<PointEntryDto> History,
+    RewardDto? Goal = null);
 
 public sealed record GivePraiseRequest(Guid MemberId, int Points, string Note);
 
-public sealed class PointService(IFamilyRepository families, IPointRepository points, IClock clock)
+public sealed class PointService(IFamilyRepository families, IPointRepository points, IRewardRepository rewards, IClock clock)
 {
     public const int HistoryLength = 30;
 
@@ -50,6 +51,7 @@ public sealed class PointService(IFamilyRepository families, IPointRepository po
         RequireManager(me);
         var entry = await points.GetByIdAsync(entryId, ct);
         if (entry is null || entry.FamilyId != family.Id) throw new NotFoundException("Posteringen findes ikke.");
+        if (entry.Source == PointSource.Redemption) throw new DomainException("Afvis anmodningen under Belønninger i stedet.");
         entry.Revoke();
         await points.SaveChangesAsync(ct);
     }
@@ -62,8 +64,14 @@ public sealed class PointService(IFamilyRepository families, IPointRepository po
                 family.Members.FirstOrDefault(m => m.Id == e.CreatedByMemberId)?.DisplayName, e.IsRevoked))
             .ToList();
         return new PointAccountDto(target.Id, target.DisplayName, entries.Where(e => !e.IsRevoked).Sum(e => e.Amount),
-            PointRules.CanManage(me), history);
+            PointRules.CanManage(me), history, await GoalAsync(family.Id, target.Id, ct));
     }
+
+    private async Task<RewardDto?> GoalAsync(Guid familyId, Guid memberId, CancellationToken ct) =>
+        await rewards.GetGoalAsync(memberId, ct) is { } goal
+        && await rewards.GetRewardAsync(goal.RewardId, ct) is { IsActive: true } reward && reward.FamilyId == familyId
+            ? new RewardDto(reward.Id, reward.Name, reward.Icon, reward.Price, reward.IsActive)
+            : null;
 
     private static FamilyMember Child(Family family, Guid memberId)
     {

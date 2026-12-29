@@ -113,3 +113,39 @@ internal sealed class PointRepository(AppDbContext db) : IPointRepository
 
     public Task SaveChangesAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
 }
+
+internal sealed class RewardRepository(AppDbContext db) : IRewardRepository
+{
+    public async Task<IReadOnlyList<Reward>> GetRewardsAsync(Guid familyId, CancellationToken ct = default) =>
+        await db.Rewards.Where(r => r.FamilyId == familyId).ToListAsync(ct);
+
+    public Task<Reward?> GetRewardAsync(Guid id, CancellationToken ct = default) => db.Rewards.FirstOrDefaultAsync(r => r.Id == id, ct);
+
+    public async Task AddRewardAsync(Reward reward, CancellationToken ct = default) => await db.Rewards.AddAsync(reward, ct);
+
+    public async Task RemoveRewardAsync(Reward reward, CancellationToken ct = default)
+    {
+        db.SavingGoals.RemoveRange(await db.SavingGoals.Where(g => g.RewardId == reward.Id).ToListAsync(ct));
+        db.Rewards.Remove(reward);
+    }
+
+    public async Task<IReadOnlyList<Redemption>> GetRedemptionsAsync(Guid familyId, CancellationToken ct = default) =>
+        await db.Redemptions.Where(r => r.FamilyId == familyId).ToListAsync(ct);
+
+    public Task<Redemption?> GetRedemptionAsync(Guid id, CancellationToken ct = default) => db.Redemptions.FirstOrDefaultAsync(r => r.Id == id, ct);
+
+    public async Task AddRedemptionAsync(Redemption redemption, CancellationToken ct = default) => await db.Redemptions.AddAsync(redemption, ct);
+
+    public Task<SavingGoal?> GetGoalAsync(Guid memberId, CancellationToken ct = default) =>
+        db.SavingGoals.FirstOrDefaultAsync(g => g.MemberId == memberId, ct);
+
+    public async Task AddGoalAsync(SavingGoal goal, CancellationToken ct = default) => await db.SavingGoals.AddAsync(goal, ct);
+
+    public Task RemoveGoalAsync(SavingGoal goal, CancellationToken ct = default)
+    {
+        db.SavingGoals.Remove(goal);
+        return Task.CompletedTask;
+    }
+
+    public Task SaveChangesAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
+}

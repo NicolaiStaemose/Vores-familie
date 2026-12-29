@@ -88,6 +88,17 @@ public class HouseholdFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.Forbidden, (await child.PostAsync("/api/points/praise", new GivePraiseRequest(emma.Id, 7, "Mig"))).StatusCode);
         Assert.Equal(7, (await (await child.GetAsync("/api/points")).ReadAsync<PointAccountDto>())!.Balance);
 
+        // Rewards over the API: child saves up, asks, adult rejects and the points come back.
+        var reward = await (await admin.PostAsync("/api/rewards", new SaveRewardRequest("Is", null, 5))).ReadAsync<RewardDto>();
+        Assert.Equal(HttpStatusCode.Forbidden, (await child.PostAsync("/api/rewards", new SaveRewardRequest("x", null, 1))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await child.PutAsync("/api/rewards/goal", new SetGoalRequest(reward!.Id))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await child.PostAsync($"/api/rewards/{reward.Id}/redeem", new { })).StatusCode);
+        var waiting = (await (await admin.GetAsync("/api/rewards")).ReadAsync<RewardOverviewDto>())!.Redemptions.Single();
+        Assert.Equal(("Emma", RedemptionStatus.Pending), (waiting.MemberName, waiting.Status));
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsync($"/api/rewards/redemptions/{waiting.Id}", new DecideRedemptionRequest(false))).StatusCode);
+        var overview = (await (await child.GetAsync("/api/rewards")).ReadAsync<RewardOverviewDto>())!;
+        Assert.Equal((7, reward.Id), (overview.Balance!.Value, overview.GoalRewardId!.Value));
+
         // Cleaning.
         var created = await (await admin.PostAsync("/api/cleaning", new SaveCleaningRequest("Støvsug stuen", "Stue", 7, emma.Id))).ReadAsync<CleaningDto>();
         Assert.Equal(CleaningStatus.NeverDone, created!.Status);

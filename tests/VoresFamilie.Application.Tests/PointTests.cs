@@ -150,7 +150,7 @@ public class PointServiceTests
     private static (HouseEnv, PointService) New()
     {
         var env = new HouseEnv();
-        return (env, new PointService(env.Base.Families, env.Points, env.Base.Time));
+        return (env, new PointService(env.Base.Families, env.Points, new MemRewards(), env.Base.Time));
     }
 
     [Fact]
