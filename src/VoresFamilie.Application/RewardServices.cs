@@ -36,7 +36,8 @@ public sealed record SetGoalRequest(Guid? RewardId);
 
 public sealed record DecideRedemptionRequest(bool Approve);
 
-public sealed class RewardService(IFamilyRepository families, IRewardRepository rewards, IPointRepository points, IClock clock)
+public sealed class RewardService(IFamilyRepository families, IRewardRepository rewards, IPointRepository points,
+    RewardNotifier notifier, IClock clock)
 {
     public const int DecidedShown = 20;
 
@@ -128,6 +129,8 @@ public sealed class RewardService(IFamilyRepository families, IRewardRepository 
         await points.AddAsync(PointEntry.Create(family.Id, me.Id, -reward.Price, FamilyClock.Today(clock), PointSource.Redemption,
             PointKey(request.Id), reward.Name, me.Id, clock.UtcNow), ct);
         await rewards.SaveChangesAsync(ct);
+        // Sent after saving; the request stands even if no phone could be reached.
+        await notifier.RequestedAsync(family, me.DisplayName, request, CancellationToken.None);
     }
 
     public async Task DecideAsync(string userId, Guid redemptionId, bool approve, CancellationToken ct = default)

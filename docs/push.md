@@ -7,6 +7,7 @@
   - 19:00: aftenrutine, lektier der mangler og forfalden rengøring, som er personens eller ingens.
   - Der sendes ingen besked, hvis der ikke er noget at minde om. Hver person får højst én besked pr. tidspunkt pr. dag.
   - Hver person vælger selv morgen/aften under **Mere → Notifikationer**.
+- **Indløsning af belønninger:** når et barn vil indløse, får alle voksne med notifikationer slået til besked med det samme. Et tryk åbner Belønninger. Morgen/aften-valget gælder ikke denne besked.
 - **Installation:** Chrome på Android tilbyder "Installér app" / "Føj til startskærm". Under **Mere** står også en "Installér appen"-knap, når browseren tilbyder det.
 - **Ny version:** når appen er opdateret, vises "Ny version af appen er klar" med en knap, der genindlæser.
 - **Offline:** appen åbner uden net, og man forbliver logget ind.

@@ -71,4 +71,4 @@ Hver fase kan udgives for sig og har tests af domæneregler og API.
 
 ## Kan komme senere
 
-Fælles familiemål, besked til de voksne ved indløsning, opgavebørs, ugeopsummering, point for lektier og ToDo.
+Fælles familiemål, opgavebørs, ugeopsummering, point for lektier og ToDo.

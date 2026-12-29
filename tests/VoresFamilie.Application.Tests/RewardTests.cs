@@ -34,12 +34,14 @@ public class RewardServiceTests
     {
         public HouseEnv Env { get; } = new();
         public MemRewards Repo { get; } = new();
+        public MemPush Push { get; } = new();
+        public FakePushSender Sender { get; } = new();
         public RewardService Rewards { get; }
         public PointService Points { get; }
 
         public Setup()
         {
-            Rewards = new RewardService(Env.Base.Families, Repo, Env.Points, Env.Base.Time);
+            Rewards = new RewardService(Env.Base.Families, Repo, Env.Points, new RewardNotifier(Push, Sender), Env.Base.Time);
             Points = new PointService(Env.Base.Families, Env.Points, Repo, new MemChecklist(), Env.Base.Time);
         }
 
@@ -49,6 +51,23 @@ public class RewardServiceTests
         public Task GiveAsync(int points) => Points.GivePraiseAsync(HouseEnv.Admin, new GivePraiseRequest(Env.ChildId, points, "Flot"));
 
         public async Task<int> BalanceAsync() => (await Rewards.GetAsync(HouseEnv.Child)).Balance!.Value;
+    }
+
+    [Fact]
+    public async Task Redeeming_tells_the_adults_phones_but_not_the_childs()
+    {
+        var s = new Setup();
+        foreach (var (user, device) in new[] { (HouseEnv.Admin, "https://push.test/adult"), (HouseEnv.Child, "https://push.test/child") })
+            s.Push.Subscriptions.Add(PushSubscription.Create(user, device, "key", "auth", s.Env.Base.Time.UtcNow));
+        var reward = await s.AddAsync(price: 20);
+        await s.GiveAsync(20);
+
+        await s.Rewards.RedeemAsync(HouseEnv.Child, reward.Id);
+
+        var (target, message) = Assert.Single(s.Sender.Sent);
+        Assert.Equal("https://push.test/adult", target.Endpoint);
+        Assert.Equal("/beloninger", message.Url);
+        Assert.Contains("20 point", message.Body);
     }
 
     [Fact]

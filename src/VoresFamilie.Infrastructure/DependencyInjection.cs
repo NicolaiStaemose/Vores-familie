@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<PointService>();
         services.AddScoped<IRewardRepository, RewardRepository>();
         services.AddScoped<RewardService>();
+        services.AddScoped<RewardNotifier>();
         services.AddScoped<IChecklistRepository, ChecklistRepository>();
         services.AddScoped<ITodoRepository, TodoRepository>();
         services.AddScoped<ChecklistService>();
