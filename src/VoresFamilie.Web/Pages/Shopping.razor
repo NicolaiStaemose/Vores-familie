@@ -4,6 +4,7 @@
 @inject IJSRuntime JS
 @inject ShoppingOffline Offline
 @inject Pwa Pwa
+@using System.Globalization
 
 @if (!Session.IsSignedIn)
 {
@@ -29,6 +30,22 @@
             <input class="grow" placeholder="Hvad skal købes?" @bind="_name" @bind:event="oninput" @bind:after="SuggestAsync" @onkeydown="Key" maxlength="200" />
             <input class="qty" placeholder="Mængde" @bind="_quantity" @onkeydown="Key" maxlength="100" />
         </div>
+        <div class="row">
+            <label class="grow">Butik
+                <select value="@_store" @onchange="e => _store = (string)e.Value!">
+                    <option value="">Ligegyldigt</option>
+                    @foreach (var shop in Shops) { <option value="@shop">@shop</option> }
+                    <option value="@OtherShop">Anden butik…</option>
+                </select>
+            </label>
+            <label class="qty">Tilbudspris
+                <input inputmode="decimal" placeholder="kr." @bind="_price" @onkeydown="Key" maxlength="10" />
+            </label>
+        </div>
+        @if (_store == OtherShop)
+        {
+            <input placeholder="Butikkens navn" @bind="_newStore" @onkeydown="Key" maxlength="50" />
+        }
         <label>Afdeling
             <select @bind="_category">
                 <option value="auto">Automatisk@(_suggested is { } s ? " (" + Dk.CategoryName(s) + ")" : "")</option>
@@ -56,7 +73,7 @@
             @foreach (var f in _favorites)
             {
                 <span class="chip fav">
-                    <button class="link" @onclick="() => AddFavoriteAsync(f)">@f.Name@(string.IsNullOrEmpty(f.Quantity) ? "" : " · " + f.Quantity)</button>
+                    <button class="link" @onclick="() => AddFavoriteAsync(f)">@Label(f.Name, f.Quantity, f.Store)</button>
                     @if (_manage) { <button class="link danger" aria-label="Fjern fast vare" @onclick="() => DeleteFavoriteAsync(f)">✕</button> }
                 </span>
             }
@@ -75,7 +92,7 @@
                 @foreach (var h in _habits)
                 {
                     <button class="chip" title="Købt @h.TimesBought gange, sidst for @h.DaysSinceLast dage siden" @onclick="() => AddHabitAsync(h)">
-                        + @h.Name@(string.IsNullOrEmpty(h.Quantity) ? "" : " · " + h.Quantity)
+                        + @Label(h.Name, h.Quantity, h.Store)
                     </button>
                 }
             </div>
@@ -94,10 +111,22 @@ else if (_items.Count == 0)
 }
 else
 {
+    if (ItemStores.Count > 0)
+    {
+        <div class="chips" role="group" aria-label="Vis butik">
+            <button class="chip @(_filter is null ? "on" : "")" aria-pressed="@(_filter is null ? "true" : "false")" @onclick="() => _filter = null">Alle</button>
+            @foreach (var shop in ItemStores)
+            {
+                <button class="chip @(Same(_filter, shop) ? "on" : "")" aria-pressed="@(Same(_filter, shop) ? "true" : "false")" @onclick="() => _filter = shop">@shop</button>
+            }
+        </div>
+        @if (_filter is not null) { <p class="muted small">Viser varer til @_filter og varer uden bestemt butik.</p> }
+    }
+
     @foreach (var category in Dk.CategoryOrder)
     {
         // Items stay where they are when ticked (so the list does not jump around in the shop); "Ryd købte" removes them.
-        var inCategory = _items.Where(i => i.Category == category).OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var inCategory = _items.Where(i => i.Category == category && Shown(i)).OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         if (inCategory.Count == 0) { continue; }
         <section class="shop-group">
             <h3>@Dk.CategoryName(category)</h3>
@@ -109,6 +138,13 @@ else
                            aria-label="@(item.IsBought ? "Fortryd køb" : "Købt")" @onchange="e => BuyAsync(item, (bool)e.Value!)" />
                     <span class="text">
                         <span class="title">@item.Name@if (!string.IsNullOrEmpty(item.Quantity)) { <span class="badge">@item.Quantity</span> }</span>
+                        @if (item.Store is not null || item.Price is not null)
+                        {
+                            <span class="meta">
+                                @item.Store@(item.Store is not null && item.Price is not null ? " · " : "")
+                                @if (item.Price is { } price) { <strong>Tilbud @Kroner(price)</strong> }
+                            </span>
+                        }
                         @if (item.IsBought && item.BoughtByName is { } who) { <span class="meta">Købt af @who</span> }
                         @if (Offline.IsNotSentYet(item.Id)) { <span class="meta">Sendes, når nettet er tilbage</span> }
                     </span>
@@ -138,6 +174,39 @@ else
     private ShoppingItemDto? _editing;
     private string _name = "", _category = "auto";
     private string? _quantity;
+    private const string OtherShop = "__other";
+    private static readonly string[] CommonShops = ["Netto", "Rema 1000", "Føtex", "Bilka", "Lidl", "Aldi", "Kvickly", "SuperBrugsen", "Meny", "365discount"];
+    private static readonly CultureInfo Danish = new("da-DK");
+    private string _store = "", _newStore = "", _price = "";
+    private string? _filter;
+
+    // Shops already in use come first, then the common ones.
+    private IEnumerable<string> Shops => ItemStores
+        .Concat(_favorites.Select(f => f.Store).Concat(_habits.Select(h => h.Store)).OfType<string>())
+        .Concat(CommonShops).Distinct(StringComparer.OrdinalIgnoreCase);
+
+    private List<string> ItemStores => _items.Select(i => i.Store).OfType<string>()
+        .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    private bool Shown(ShoppingItemDto i) => _filter is null || i.Store is null || Same(i.Store, _filter);
+
+    private static string Kroner(double price) => price.ToString("N2", Danish) + " kr.";
+
+    private static string Label(string name, string? quantity, string? store) =>
+        string.Join(" · ", new[] { name, quantity, store }.Where(part => !string.IsNullOrEmpty(part)));
+
+    // Accepts both "12,95" and "12.95"; null when the field is empty.
+    private bool TryReadPrice(out double? price)
+    {
+        price = null;
+        var text = _price.Trim().Replace("kr.", "").Replace("kr", "").Trim().Replace('.', ',');
+        if (text.Length == 0) return true;
+        if (!double.TryParse(text, NumberStyles.AllowDecimalPoint, Danish, out var value) || value <= 0 || value > 100_000) return false;
+        price = value;
+        return true;
+    }
     private ShoppingCategory? _suggested;
     private CancellationTokenSource? _suggestCts;
     private bool _loading = true, _busy, _manage, _fromCopy, _watching;
@@ -172,6 +241,8 @@ else
             // Without a connection this is the saved copy plus the changes made since (see ShoppingOffline).
             var view = await Offline.GetAsync();
             _items = view.Items;
+            // A filter for a shop that nothing is left for would show an almost empty list.
+            if (!ItemStores.Any(s => Same(s, _filter))) _filter = null;
             _fromCopy = view.FromSavedCopy;
         }
         catch (Exception ex) { _error = Session.ErrorMessage(ex); }
@@ -194,7 +265,7 @@ else
         _error = null; _info = null;
         try
         {
-            await Api.AddShoppingItemAsync(new SaveShoppingItemRequest { Name = habit.Name, Quantity = habit.Quantity, Category = habit.Category, AutoCategory = false });
+            await Api.AddShoppingItemAsync(new SaveShoppingItemRequest { Name = habit.Name, Quantity = habit.Quantity, Category = habit.Category, AutoCategory = false, Store = habit.Store });
             await LoadAsync();
         }
         catch (Exception ex) { _error = Session.ErrorMessage(ex); await LoadAsync(); }
@@ -208,7 +279,7 @@ else
         {
             foreach (var habit in _habits.ToList())
             {
-                await Api.AddShoppingItemAsync(new SaveShoppingItemRequest { Name = habit.Name, Quantity = habit.Quantity, Category = habit.Category, AutoCategory = false });
+                await Api.AddShoppingItemAsync(new SaveShoppingItemRequest { Name = habit.Name, Quantity = habit.Quantity, Category = habit.Category, AutoCategory = false, Store = habit.Store });
                 added++;
             }
         }
@@ -244,15 +315,18 @@ else
         Quantity = _quantity,
         AutoCategory = _category == "auto",
         Category = _category == "auto" ? ShoppingCategory.Other : Enum.Parse<ShoppingCategory>(_category),
+        Store = _store == OtherShop ? _newStore.Trim() : _store,
+        Price = TryReadPrice(out var price) ? price : null,
     };
 
     private void ResetForm()
     {
-        _name = ""; _quantity = null; _category = "auto"; _suggested = null; _editing = null;
+        _name = ""; _quantity = null; _store = ""; _newStore = ""; _price = ""; _category = "auto"; _suggested = null; _editing = null;
     }
 
     private async Task SaveAsync()
     {
+        if (!TryReadPrice(out _)) { _error = "Skriv prisen i kroner, fx 12,95."; return; }
         _busy = true; _error = null; _info = null;
         try
         {
@@ -276,7 +350,7 @@ else
 
     private void Edit(ShoppingItemDto item)
     {
-        _editing = item; _name = item.Name; _quantity = item.Quantity; _category = item.Category.ToString(); _error = null; _info = null;
+        _editing = item; _name = item.Name; _quantity = item.Quantity; _store = item.Store ?? ""; _newStore = ""; _price = item.Price?.ToString("0.##", Danish) ?? ""; _category = item.Category.ToString(); _error = null; _info = null;
     }
 
     private void CancelEdit() => ResetForm();
@@ -308,6 +382,7 @@ else
 
     private async Task SaveFavoriteAsync()
     {
+        if (!TryReadPrice(out _)) { _error = "Skriv prisen i kroner, fx 12,95."; return; }
         _busy = true; _error = null; _info = null;
         try
         {

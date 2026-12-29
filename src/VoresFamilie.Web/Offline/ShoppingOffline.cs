@@ -31,6 +31,8 @@ public sealed class PendingChange
     public ShoppingCategory Category { get; set; }
     public bool AutoCategory { get; set; }
     public bool Bought { get; set; }
+    public string? Store { get; set; }
+    public double? Price { get; set; }
 }
 
 public sealed record ShoppingView(List<ShoppingItemDto> Items, bool FromSavedCopy);
@@ -81,7 +83,7 @@ public sealed class ShoppingOffline(IShoppingRemote remote, OfflineCache cache)
         ApplyAsync(new PendingChange
         {
             Kind = ChangeKind.Add, ItemId = Guid.NewGuid(), Name = request.Name, Quantity = request.Quantity,
-            Category = request.Category, AutoCategory = request.AutoCategory,
+            Category = request.Category, AutoCategory = request.AutoCategory, Store = request.Store, Price = request.Price,
         });
 
     public Task DeleteAsync(Guid itemId) => ApplyAsync(new PendingChange { Kind = ChangeKind.Delete, ItemId = itemId });
@@ -178,6 +180,7 @@ public sealed class ShoppingOffline(IShoppingRemote remote, OfflineCache cache)
                 var created = await remote.AddAsync(new SaveShoppingItemRequest
                 {
                     Name = change.Name, Quantity = change.Quantity, Category = change.Category, AutoCategory = change.AutoCategory,
+                    Store = change.Store, Price = change.Price,
                 });
                 if (change.Bought)
                 {
@@ -212,7 +215,7 @@ public sealed class ShoppingOffline(IShoppingRemote remote, OfflineCache cache)
                 case ChangeKind.Add:
                     items.Add(new ShoppingItemDto
                     {
-                        Id = change.ItemId, Name = change.Name, Quantity = change.Quantity,
+                        Id = change.ItemId, Name = change.Name, Quantity = change.Quantity, Store = change.Store, Price = change.Price,
                         // The department is worked out by the server; until then it is "Andet".
                         Category = change.AutoCategory ? ShoppingCategory.Other : change.Category,
                         IsBought = change.Bought,

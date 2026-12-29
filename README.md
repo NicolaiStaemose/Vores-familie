@@ -51,7 +51,7 @@ Børn optjener point på rutiner, daglige opgaver og rengøring, og voksne kan g
 ## Madplan, indkøb og rengøring
 
 - **Madplan:** aftensmad pr. dag med ingredienser. Retter kan gemmes og genbruges, og en dag eller hele ugen kan lægges på indkøbslisten (uden dubletter).
-- **Indkøb:** liste grupperet efter butikkens afdelinger (foreslås automatisk ud fra navnet), mængde, faste varer, "Ryd købte" og forslag til varer, I køber omkring hver uge (mindst 3 indkøbsdage inden for 8 uger).
+- **Indkøb:** liste grupperet efter butikkens afdelinger (foreslås automatisk ud fra navnet), mængde, valgfri butik (med filter) og tilbudspris, faste varer, "Ryd købte" og forslag til varer, I køber omkring hver uge (mindst 3 indkøbsdage inden for 8 uger).
 - **Rengøring:** opgaver pr. rum med interval og "sidst gjort". Forfaldne opgaver er markeret, og Min side viser dem for den, de hører til.
 - Rettighederne styres pr. område (Madplan, Indkøb, Rengøring) på Admin-siden.
 

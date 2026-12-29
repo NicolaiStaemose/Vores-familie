@@ -12,6 +12,7 @@ public sealed class PurchaseRecord
     public string Name { get; private set; } = "";
     public string? Quantity { get; private set; }
     public ShoppingCategory Category { get; private set; }
+    public string? Store { get; private set; }
     public DateOnly BoughtOn { get; private set; }
 
     public static PurchaseRecord For(ShoppingItem item, DateOnly boughtOn) => new()
@@ -22,12 +23,14 @@ public sealed class PurchaseRecord
         Name = item.Name,
         Quantity = item.Quantity,
         Category = item.Category,
+        Store = item.Store,
         BoughtOn = boughtOn,
     };
 }
 
 /// <summary>An item that is bought regularly and is not on the list right now.</summary>
-public sealed record ShoppingHabit(string Name, string? Quantity, ShoppingCategory Category, int TimesBought, int AverageDays, int DaysSinceLast);
+public sealed record ShoppingHabit(string Name, string? Quantity, ShoppingCategory Category, int TimesBought, int AverageDays, int DaysSinceLast,
+    string? Store = null);
 
 /// <summary>Works out which items the family buys about once a week from the purchase history.</summary>
 public static class ShoppingHabits
@@ -63,7 +66,7 @@ public static class ShoppingHabits
 
             // Name, amount and department as it was bought most recently.
             var latest = group.OrderByDescending(p => p.BoughtOn).First();
-            habits.Add(new ShoppingHabit(latest.Name, latest.Quantity, latest.Category, days.Count, (int)Math.Round(average), sinceLast));
+            habits.Add(new ShoppingHabit(latest.Name, latest.Quantity, latest.Category, days.Count, (int)Math.Round(average), sinceLast, latest.Store));
         }
 
         return habits.OrderBy(h => h.Category).ThenBy(h => h.Name, StringComparer.CurrentCultureIgnoreCase).ToList();

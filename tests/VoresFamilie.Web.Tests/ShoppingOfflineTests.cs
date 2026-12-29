@@ -33,6 +33,7 @@ internal sealed class FakeRemote : IShoppingRemote
         return Task.FromResult(Items.Select(i => new ShoppingItemDto
         {
             Id = i.Id, Name = i.Name, Quantity = i.Quantity, Category = i.Category, IsBought = i.IsBought,
+            Store = i.Store, Price = i.Price,
         }).ToList());
     }
 
@@ -40,7 +41,8 @@ internal sealed class FakeRemote : IShoppingRemote
     {
         Check("add " + request.Name);
         if (Refuse.Contains(request.Name)) throw new ApiException("refused", 400, "", new Dictionary<string, IEnumerable<string>>(), null!);
-        var item = new ShoppingItemDto { Id = Guid.NewGuid(), Name = request.Name, Quantity = request.Quantity, Category = request.Category };
+        var item = new ShoppingItemDto { Id = Guid.NewGuid(), Name = request.Name, Quantity = request.Quantity, Category = request.Category,
+            Store = request.Store, Price = request.Price };
         Items.Add(item);
         return Task.FromResult(item);
     }
@@ -75,6 +77,21 @@ public class ShoppingOfflineTests
     private ShoppingOffline NewService() => new(_remote, new OfflineCache(_store));
 
     private static SaveShoppingItemRequest Item(string name) => new() { Name = name, Category = ShoppingCategory.Other, AutoCategory = true };
+
+    [Fact]
+    public async Task Store_and_price_typed_offline_are_shown_and_sent_later()
+    {
+        _remote.Offline = true;
+        var shop = NewService();
+        await shop.AddAsync(new SaveShoppingItemRequest { Name = "Kaffe", AutoCategory = true, Store = "Netto", Price = 39.95 });
+
+        var waiting = Assert.Single((await shop.GetAsync()).Items);
+        Assert.Equal(("Netto", (double?)39.95), (waiting.Store, waiting.Price));
+
+        _remote.Offline = false;
+        var sent = Assert.Single((await NewService().GetAsync()).Items);
+        Assert.Equal(("Netto", (double?)39.95), (sent.Store, sent.Price));
+    }
 
     [Fact]
     public async Task Online_changes_go_straight_to_the_server()

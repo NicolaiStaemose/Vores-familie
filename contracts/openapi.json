@@ -3268,6 +3268,12 @@
           },
           "category": {
             "$ref": "#/components/schemas/ShoppingCategory"
+          },
+          "store": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3383,6 +3389,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "store": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4230,6 +4242,21 @@
           },
           "autoCategory": {
             "type": "boolean"
+          },
+          "store": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "price": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -4372,6 +4399,21 @@
               "null",
               "string"
             ]
+          },
+          "store": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "price": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },

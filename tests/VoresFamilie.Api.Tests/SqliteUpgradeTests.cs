@@ -37,6 +37,8 @@ public class SqliteUpgradeTests(ApiFactory factory) : IClassFixture<ApiFactory>
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             // Simulate a database from before the Icon column existed.
             await db.Database.ExecuteSqlRawAsync("ALTER TABLE ChecklistItems DROP COLUMN Icon");
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE ShoppingItems DROP COLUMN Price");
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE ShoppingItems DROP COLUMN Store");
             Assert.False(await HasColumn(db, "ChecklistItems", "Icon"));
         }
 
@@ -45,6 +47,8 @@ public class SqliteUpgradeTests(ApiFactory factory) : IClassFixture<ApiFactory>
         using var after = factory.Services.CreateScope();
         var db2 = after.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.True(await HasColumn(db2, "ChecklistItems", "Icon"));
+        Assert.True(await HasColumn(db2, "ShoppingItems", "Price"));
+        Assert.Empty(await db2.ShoppingItems.ToListAsync());
         Assert.Empty(await db2.ChecklistItems.ToListAsync()); // the table is usable with the restored column
     }
 

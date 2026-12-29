@@ -145,7 +145,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             e.Property(i => i.Id).ValueGeneratedNever();
             e.Property(i => i.Name).HasMaxLength(200).IsRequired();
             e.Property(i => i.Quantity).HasMaxLength(100);
+            e.Property(i => i.Store).HasMaxLength(50);
             e.Property(i => i.Category).HasConversion<int>();
+            e.Property(i => i.Price).HasPrecision(10, 2);
             e.Property(i => i.CreatedAt).HasConversion(UtcTicks);
             e.Property(i => i.BoughtAt).HasConversion(UtcTicksNullable);
             e.HasIndex(i => i.FamilyId);
@@ -157,6 +159,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             e.Property(f => f.Id).ValueGeneratedNever();
             e.Property(f => f.Name).HasMaxLength(200).IsRequired();
             e.Property(f => f.Quantity).HasMaxLength(100);
+            e.Property(f => f.Store).HasMaxLength(50);
             e.Property(f => f.Category).HasConversion<int>();
             e.HasIndex(f => f.FamilyId);
         });
@@ -167,6 +170,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             e.Property(p => p.Id).ValueGeneratedNever();
             e.Property(p => p.Name).HasMaxLength(200).IsRequired();
             e.Property(p => p.Quantity).HasMaxLength(100);
+            e.Property(p => p.Store).HasMaxLength(50);
             e.Property(p => p.Category).HasConversion<int>();
             e.HasIndex(p => new { p.FamilyId, p.BoughtOn });
             e.HasIndex(p => p.ItemId);

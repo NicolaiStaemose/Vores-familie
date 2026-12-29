@@ -21,7 +21,7 @@ public sealed class ShoppingService(IFamilyRepository families, IShoppingReposit
         RequireEdit(me);
         var items = await shopping.GetItemsAsync(family.Id, ct);
         if (items.Any(i => !i.IsBought && i.HasName(r.Name))) throw new DomainException("Den står allerede på listen.");
-        var item = ShoppingItem.Create(family.Id, r.Name, r.Quantity, Category(r), me.Id, clock.UtcNow);
+        var item = ShoppingItem.Create(family.Id, r.Name, r.Quantity, Category(r), me.Id, clock.UtcNow, r.Store, r.Price);
         await shopping.AddItemAsync(item, ct);
         await shopping.SaveChangesAsync(ct);
         return ToDto(family, item);
@@ -32,7 +32,7 @@ public sealed class ShoppingService(IFamilyRepository families, IShoppingReposit
         var (family, me) = await LoadAsync(userId, ct);
         RequireEdit(me);
         var item = await GetOwnAsync(family, id, ct);
-        item.Apply(r.Name, r.Quantity, Category(r));
+        item.Apply(r.Name, r.Quantity, Category(r), r.Store, r.Price);
         await shopping.SaveChangesAsync(ct);
         return ToDto(family, item);
     }
@@ -73,7 +73,7 @@ public sealed class ShoppingService(IFamilyRepository families, IShoppingReposit
         // An item that is ticked but not cleared yet still counts as "on the list", so it is not suggested a second time.
         var onList = (await shopping.GetItemsAsync(family.Id, ct)).Select(i => i.Name);
         return ShoppingHabits.Suggest(purchases, onList, today)
-            .Select(h => new HabitDto(h.Name, h.Quantity, h.Category, h.TimesBought, h.AverageDays, h.DaysSinceLast)).ToList();
+            .Select(h => new HabitDto(h.Name, h.Quantity, h.Category, h.TimesBought, h.AverageDays, h.DaysSinceLast, h.Store)).ToList();
     }
 
     /// <summary>Removes everything that has been bought. Returns how many.</summary>
@@ -106,7 +106,7 @@ public sealed class ShoppingService(IFamilyRepository families, IShoppingReposit
         var existing = await shopping.GetFavoritesAsync(family.Id, ct);
         if (existing.Any(f => string.Equals(f.Name, r.Name?.Trim(), StringComparison.OrdinalIgnoreCase)))
             throw new DomainException("Den findes allerede blandt de faste varer.");
-        var favorite = FavoriteItem.Create(family.Id, r.Name ?? "", r.Quantity, Category(r));
+        var favorite = FavoriteItem.Create(family.Id, r.Name ?? "", r.Quantity, Category(r), r.Store);
         await shopping.AddFavoriteAsync(favorite, ct);
         await shopping.SaveChangesAsync(ct);
         return ToDto(favorite);
@@ -129,14 +129,15 @@ public sealed class ShoppingService(IFamilyRepository families, IShoppingReposit
         RequireEdit(me);
         var favorite = await shopping.GetFavoriteAsync(id, ct);
         if (favorite is null || favorite.FamilyId != family.Id) throw new NotFoundException("Den faste vare findes ikke.");
-        var result = await AddManyAsync(family, me, [new IngredientLine(favorite.Name, favorite.Quantity)], ct);
+        var result = await AddManyAsync(family, me, [new IngredientLine(favorite.Name, favorite.Quantity)], ct, favorite.Store);
         return result.Added == 1;
     }
 
     // ---- Used by the meal plan ----
 
     /// <summary>Adds lines to the list, skipping items that are already on it (not bought, same name, any casing).</summary>
-    internal async Task<AddToListResultDto> AddManyAsync(Family family, FamilyMember me, IEnumerable<IngredientLine> lines, CancellationToken ct)
+    internal async Task<AddToListResultDto> AddManyAsync(Family family, FamilyMember me, IEnumerable<IngredientLine> lines, CancellationToken ct,
+        string? store = null)
     {
         RequireEdit(me);
         var open = (await shopping.GetItemsAsync(family.Id, ct)).Where(i => !i.IsBought).ToList();
@@ -145,7 +146,7 @@ public sealed class ShoppingService(IFamilyRepository families, IShoppingReposit
         foreach (var line in lines)
         {
             if (!names.Add(line.Name.Trim())) { skipped++; continue; }
-            await shopping.AddItemAsync(ShoppingItem.Create(family.Id, line.Name, line.Quantity, null, me.Id, clock.UtcNow), ct);
+            await shopping.AddItemAsync(ShoppingItem.Create(family.Id, line.Name, line.Quantity, null, me.Id, clock.UtcNow, store), ct);
             added++;
         }
         await shopping.SaveChangesAsync(ct);
@@ -183,7 +184,7 @@ public sealed class ShoppingService(IFamilyRepository families, IShoppingReposit
         memberId is null ? null : family.Members.FirstOrDefault(m => m.Id == memberId)?.DisplayName;
 
     private static ShoppingItemDto ToDto(Family family, ShoppingItem i) =>
-        new(i.Id, i.Name, i.Quantity, i.Category, i.IsBought, i.BoughtAt, NameOf(family, i.BoughtByMemberId), NameOf(family, i.CreatedByMemberId));
+        new(i.Id, i.Name, i.Quantity, i.Category, i.IsBought, i.BoughtAt, NameOf(family, i.BoughtByMemberId), NameOf(family, i.CreatedByMemberId), i.Store, i.Price);
 
-    private static FavoriteDto ToDto(FavoriteItem f) => new(f.Id, f.Name, f.Quantity, f.Category);
+    private static FavoriteDto ToDto(FavoriteItem f) => new(f.Id, f.Name, f.Quantity, f.Category, f.Store);
 }
