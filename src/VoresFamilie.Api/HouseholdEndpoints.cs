@@ -120,5 +120,9 @@ public static class HouseholdEndpoints
         g.MapPut("/cleaning/{id:guid}/done", async (Guid id, MarkCleaningDoneRequest? r, ClaimsPrincipal p, UserManager<IdentityUser> u, CleaningService s, CancellationToken ct) =>
             Results.Ok(await s.MarkDoneAsync(u.GetUserId(p)!, id, r, ct)))
             .WithName("MarkCleaningDone").Produces<CleaningDto>();
+
+        g.MapDelete("/cleaning/{id:guid}/done", async (Guid id, ClaimsPrincipal p, UserManager<IdentityUser> u, CleaningService s, CancellationToken ct) =>
+            Results.Ok(await s.UndoDoneAsync(u.GetUserId(p)!, id, ct)))
+            .WithName("UndoCleaningDone").Produces<CleaningDto>();
     }
 }

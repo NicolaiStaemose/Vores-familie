@@ -44,6 +44,10 @@ Se [docs/google-setup.md](docs/google-setup.md). I Development kører API'et som
 - **Rutiner** (menuen "Rutiner", kræver redigeringsret til området Rutiner): sæt punkter op pr. barn og husopgaver med ugedage og ansvarlig.
 - **ToDo**: fælles liste med ansvarlig og frist.
 
+## Point
+
+Børn optjener point på rutiner, daglige opgaver og rengøring, og voksne kan give ros. Saldo og historik står på Min side. Se [docs/points.md](docs/points.md).
+
 ## Madplan, indkøb og rengøring
 
 - **Madplan:** aftensmad pr. dag med ingredienser. Retter kan gemmes og genbruges, og en dag eller hele ugen kan lægges på indkøbslisten (uden dubletter).

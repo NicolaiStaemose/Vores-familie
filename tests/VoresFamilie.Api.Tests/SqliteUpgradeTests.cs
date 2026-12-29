@@ -48,6 +48,30 @@ public class SqliteUpgradeTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Empty(await db2.ChecklistItems.ToListAsync()); // the table is usable with the restored column
     }
 
+    [Fact]
+    public async Task The_point_log_and_columns_are_added_to_a_database_from_before_points()
+    {
+        _ = factory.CreateClient();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Database.ExecuteSqlRawAsync("DROP TABLE PointEntries");
+#pragma warning disable EF1002 // column names are constants from this test
+            foreach (var column in new[] { "Points", "CanUndo", "PreviousDoneOn", "PreviousDoneByMemberId" })
+                await db.Database.ExecuteSqlRawAsync($"ALTER TABLE CleaningTasks DROP COLUMN {column}");
+#pragma warning restore EF1002
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE ChecklistItems DROP COLUMN Points");
+        }
+
+        await factory.Services.InitializeDatabaseAsync();
+
+        using var after = factory.Services.CreateScope();
+        var db2 = after.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.Empty(await db2.PointEntries.ToListAsync());
+        Assert.Empty(await db2.CleaningTasks.ToListAsync());
+        Assert.Empty(await db2.ChecklistItems.ToListAsync());
+    }
+
     private static async Task<bool> HasColumn(AppDbContext db, string table, string column) =>
         await db.Database.SqlQuery<int>($"SELECT COUNT(*) AS Value FROM pragma_table_info({table}) WHERE name = {column}").SingleAsync() > 0;
 

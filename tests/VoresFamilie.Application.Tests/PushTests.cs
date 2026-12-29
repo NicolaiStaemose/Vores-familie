@@ -62,10 +62,10 @@ internal sealed class PushEnv
 
     public PushEnv()
     {
-        ChecklistService = new ChecklistService(Base.Families, Checklist, Base.Time);
+        ChecklistService = new ChecklistService(Base.Families, Checklist, new MemPoints(), Base.Time);
         var shopping = new ShoppingService(Base.Families, ShoppingRepo, Base.Time);
         MealPlan = new MealPlanService(Base.Families, Meals, shopping);
-        Cleaning = new CleaningService(Base.Families, CleaningRepo, Base.Time);
+        Cleaning = new CleaningService(Base.Families, CleaningRepo, new MemPoints(), Base.Time);
         Service = new PushService(Base.Families, Push, Sender, Base.Time);
         Digest = new DigestService(Base.Families, ChecklistService, MealPlan, Base.Homework, Cleaning, Base.Time);
         Dispatcher = new PushDispatcher(Push, Sender, Digest, Base.Time);

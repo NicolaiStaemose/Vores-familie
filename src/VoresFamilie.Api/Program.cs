@@ -117,6 +117,7 @@ app.MapFamilyEndpoints();
 app.MapCalendarEndpoints();
 app.MapDailyEndpoints();
 app.MapHouseholdEndpoints();
+app.MapPointEndpoints();
 app.MapPushEndpoints();
 if (app.HasWebApp()) app.MapWebApp();
 

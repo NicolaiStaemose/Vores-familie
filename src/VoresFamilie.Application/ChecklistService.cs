@@ -2,7 +2,7 @@
 
 namespace VoresFamilie.Application;
 
-public sealed class ChecklistService(IFamilyRepository families, IChecklistRepository checklist, IClock clock)
+public sealed class ChecklistService(IFamilyRepository families, IChecklistRepository checklist, IPointRepository points, IClock clock)
 {
     // ---- Definitions (routines and household tasks) ----
 
@@ -21,7 +21,7 @@ public sealed class ChecklistService(IFamilyRepository families, IChecklistRepos
         RequireMemberExists(family, r.MemberId);
         var all = await checklist.GetItemsAsync(family.Id, ct);
         var next = all.Where(i => SameGroup(i, r.Kind, ToPart(r.Part), r.MemberId)).Select(i => i.SortOrder).DefaultIfEmpty(-1).Max() + 1;
-        var item = ChecklistItem.Create(family.Id, r.Kind, ToPart(r.Part), r.MemberId, r.Title, (DaysOfWeek)r.Days, next, r.Icon);
+        var item = ChecklistItem.Create(family.Id, r.Kind, ToPart(r.Part), r.MemberId, r.Title, (DaysOfWeek)r.Days, next, r.Icon, r.Points);
         await checklist.AddItemAsync(item, ct);
         await checklist.SaveChangesAsync(ct);
         return ToDto(family, item);
@@ -34,7 +34,7 @@ public sealed class ChecklistService(IFamilyRepository families, IChecklistRepos
         var item = await GetOwnItemAsync(family, itemId, ct);
         if (item.Kind != r.Kind) throw new DomainException("Typen kan ikke ændres. Opret et nyt punkt.");
         RequireMemberExists(family, r.MemberId);
-        item.Apply(ToPart(r.Part), r.MemberId, r.Title, (DaysOfWeek)r.Days, r.Icon);
+        item.Apply(ToPart(r.Part), r.MemberId, r.Title, (DaysOfWeek)r.Days, r.Icon, r.Points);
         await checklist.SaveChangesAsync(ct);
         return ToDto(family, item);
     }
@@ -104,15 +104,44 @@ public sealed class ChecklistService(IFamilyRepository families, IChecklistRepos
         if (!item.IsDueOn(date)) throw new DomainException("Punktet er ikke på listen den dag.");
 
         var existing = await checklist.FindCheckAsync(itemId, date, ct);
-        if (done && existing is null)
-            await checklist.AddCheckAsync(ChecklistCheck.Create(itemId, date, me.Id, clock.UtcNow), ct);
-        else if (!done && existing is not null)
-            await checklist.RemoveCheckAsync(existing, ct);
-        await checklist.SaveChangesAsync(ct);
+        if (done == (existing is not null)) return;
+        if (done) await checklist.AddCheckAsync(ChecklistCheck.Create(itemId, date, me.Id, clock.UtcNow), ct);
+        else await checklist.RemoveCheckAsync(existing!, ct);
+        await checklist.SaveChangesAsync(ct); // the routine rule below reads the saved ticks
+
+        await UpdatePointsAsync(family, me, item, date, done, ct);
+        await points.SaveChangesAsync(ct);
     }
 
     /// <summary>The icon that would be used automatically for a text (used to preview while typing).</summary>
     public static IconSuggestionDto SuggestIcon(string? title) => new(ChecklistIcons.Suggest(title));
+
+    /// <summary>A household task gives points by itself; a routine only when every step of it that day is ticked.</summary>
+    private async Task UpdatePointsAsync(Family family, FamilyMember me, ChecklistItem item, DateOnly date, bool done, CancellationToken ct)
+    {
+        if (item.Kind == ChecklistKind.HouseholdTask)
+        {
+            var key = $"task:{item.Id}:{date:yyyy-MM-dd}";
+            if (done)
+                await points.AwardAsync(family, item.MemberId ?? me.Id, item.Points ?? PointRules.HouseholdTask, date,
+                    PointSource.HouseholdTask, key, item.Title, me.Id, clock, ct);
+            else await points.WithdrawAsync(family.Id, key, ct);
+            return;
+        }
+
+        var routineKey = $"routine:{item.MemberId}:{item.Part}:{date:yyyy-MM-dd}";
+        if (!done)
+        {
+            await points.WithdrawAsync(family.Id, routineKey, ct);
+            return;
+        }
+        var steps = (await checklist.GetItemsAsync(family.Id, ct))
+            .Where(i => SameGroup(i, item.Kind, item.Part, item.MemberId) && i.IsDueOn(date))
+            .Select(i => i.Id).ToList();
+        if ((await checklist.GetChecksAsync(steps, date, ct)).Count < steps.Count) return;
+        await points.AwardAsync(family, item.MemberId!.Value, PointRules.Routine, date, PointSource.Routine, routineKey,
+            item.Part == RoutinePart.Morning ? "Morgenrutine" : "Aftenrutine", me.Id, clock, ct);
+    }
 
     // ---- helpers ----
 
@@ -155,7 +184,7 @@ public sealed class ChecklistService(IFamilyRepository families, IChecklistRepos
 
     private static ChecklistItemDto ToDto(Family family, ChecklistItem i) =>
         new(i.Id, i.Kind, ToSlot(i.Part), i.MemberId, NameOf(family, i.MemberId), i.Title, (int)i.Days, i.SortOrder,
-            ChecklistIcons.Effective(i.Icon, i.Title), i.Icon);
+            ChecklistIcons.Effective(i.Icon, i.Title), i.Icon, i.Points);
 
     private static RoutinePart? ToPart(RoutineSlot slot) => slot switch
     {

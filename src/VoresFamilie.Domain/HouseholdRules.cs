@@ -22,6 +22,10 @@ public static class CleaningRules
 
     public static bool CanEdit(FamilyMember actor) => actor.Permissions.Allows(Area.Cleaning, AccessLevel.Edit);
 
+    /// <summary>Editors, and whoever marked it done, may take the latest "done" back.</summary>
+    public static bool CanUndo(FamilyMember actor, CleaningTask task) =>
+        task.CanUndo && (CanEdit(actor) || (actor.Permissions.CanCheckOwnItems && task.LastDoneByMemberId == actor.Id));
+
     /// <summary>
     /// Whoever is responsible may mark it done when allowed to check their own items; for a job nobody owns,
     /// anyone who may see it can. Editors can always mark it for others.

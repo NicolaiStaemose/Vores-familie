@@ -1,0 +1,93 @@
+@inject IApiClient Api
+@inject Session Session
+@inject IJSRuntime JS
+@* A child's points: balance and history. Adults can also give praise and take points back. *@
+
+@if (_account is not null)
+{
+    <details class="checklist" @key="_account.MemberId">
+        <summary><strong>⭐ @_account.Balance point</strong> <span class="muted small">Se historik</span></summary>
+
+        @if (_error is not null) { <p class="error">@_error</p> }
+
+        @if (_account.CanManage)
+        {
+            <div class="points-praise">
+                <label>Ros for <input @bind="_note" maxlength="200" placeholder="Fx hjalp uden at blive spurgt" /></label>
+                <label>Point <input type="number" min="1" max="100" @bind="_points" /></label>
+                <button class="primary" disabled="@_busy" @onclick="PraiseAsync">Giv ros</button>
+            </div>
+        }
+
+        @if (_account.History.Count == 0) { <p class="muted small points-empty">Ingen point endnu.</p> }
+        @foreach (var e in _account.History)
+        {
+            <div class="points-line @(e.IsRevoked ? "revoked" : "")" @key="e.Id">
+                <span class="text">
+                    <span class="title">@e.Note</span>
+                    <span class="meta">
+                        @Dk.DayShort(e.Date.ToDateTime(TimeOnly.MinValue))
+                        @if (e.Source == PointSource.Praise && e.CreatedByName is { } by) { <text> · Ros fra @by</text> }
+                        @if (e.IsRevoked) { <text> · Fjernet</text> }
+                    </span>
+                </span>
+                <strong class="amount">+@e.Amount</strong>
+                @if (_account.CanManage && !e.IsRevoked)
+                {
+                    <button class="link danger" aria-label="Fjern point" disabled="@_busy" @onclick="() => RevokeAsync(e)">✕</button>
+                }
+            </div>
+        }
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid MemberId { get; set; }
+    /// <summary>The page raises this when something that may give points has changed.</summary>
+    [Parameter] public int Version { get; set; }
+
+    private PointAccountDto? _account;
+    private (Guid Member, int Version)? _loaded;
+    private string _note = "";
+    private int _points = 5;
+    private bool _busy;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded == (MemberId, Version)) return;
+        if (_loaded?.Member != MemberId) { _account = null; _note = ""; }
+        _loaded = (MemberId, Version);
+        await LoadAsync();
+    }
+
+    // Points are an extra on the page: when they cannot be fetched (offline), the card is just left out.
+    private async Task LoadAsync()
+    {
+        _error = null;
+        try { _account = await Api.GetPointAccountAsync(MemberId); }
+        catch (Exception) { _account = null; }
+    }
+
+    private async Task PraiseAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_note)) { _error = "Skriv hvad rosen er for."; return; }
+        _busy = true; _error = null;
+        try
+        {
+            _account = await Api.GivePraiseAsync(new GivePraiseRequest { MemberId = MemberId, Points = _points, Note = _note.Trim() });
+            _note = "";
+        }
+        catch (Exception ex) { _error = Session.ErrorMessage(ex); }
+        finally { _busy = false; }
+    }
+
+    private async Task RevokeAsync(PointEntryDto entry)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Fjern {entry.Amount} point for \"{entry.Note}\"?")) return;
+        _busy = true;
+        try { await Api.RevokePointsAsync(entry.Id); await LoadAsync(); }
+        catch (Exception ex) { _error = Session.ErrorMessage(ex); }
+        finally { _busy = false; }
+    }
+}

@@ -36,6 +36,8 @@ public static class DependencyInjection
         services.AddScoped<CalendarSyncService>();
         services.AddScoped<CalendarService>();
         services.AddScoped<HomeworkService>();
+        services.AddScoped<IPointRepository, PointRepository>();
+        services.AddScoped<PointService>();
         services.AddScoped<IChecklistRepository, ChecklistRepository>();
         services.AddScoped<ITodoRepository, TodoRepository>();
         services.AddScoped<ChecklistService>();

@@ -31,9 +31,10 @@ public sealed record HabitDto(string Name, string? Quantity, ShoppingCategory Ca
 public sealed record FavoriteDto(Guid Id, string Name, string? Quantity, ShoppingCategory Category);
 
 public sealed record CleaningDto(Guid Id, string Name, string Room, int IntervalDays, Guid? AssigneeMemberId, string? AssigneeName,
-    DateOnly? LastDoneOn, string? LastDoneByName, DateOnly NextDue, int DaysOverdue, CleaningStatus Status, bool CanMarkDone);
+    DateOnly? LastDoneOn, string? LastDoneByName, DateOnly NextDue, int DaysOverdue, CleaningStatus Status, bool CanMarkDone,
+    int? Points = null, bool CanUndo = false);
 
-public sealed record SaveCleaningRequest(string Name, string? Room, int IntervalDays, Guid? AssigneeMemberId);
+public sealed record SaveCleaningRequest(string Name, string? Room, int IntervalDays, Guid? AssigneeMemberId, int? Points = null);
 
 /// <summary>Date: when it was done (default today, at most 14 days back).</summary>
 public sealed record MarkCleaningDoneRequest(DateOnly? Date);

@@ -2136,6 +2136,119 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "Household"
+        ],
+        "operationId": "UndoCleaningDone",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleaningDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/points": {
+      "get": {
+        "tags": [
+          "Points"
+        ],
+        "operationId": "GetPointAccount",
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointAccountDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/points/praise": {
+      "post": {
+        "tags": [
+          "Points"
+        ],
+        "operationId": "GivePraise",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GivePraiseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointAccountDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/points/{id}": {
+      "delete": {
+        "tags": [
+          "Points"
+        ],
+        "operationId": "RevokePoints",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
       }
     },
     "/api/push/public-key": {
@@ -2644,6 +2757,15 @@
               "null",
               "string"
             ]
+          },
+          "points": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -2732,6 +2854,19 @@
           },
           "canMarkDone": {
             "type": "boolean"
+          },
+          "points": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "canUndo": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -2930,6 +3065,31 @@
           },
           "category": {
             "$ref": "#/components/schemas/ShoppingCategory"
+          }
+        }
+      },
+      "GivePraiseRequest": {
+        "required": [
+          "memberId",
+          "points",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "points": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "note": {
+            "type": "string"
           }
         }
       },
@@ -3291,6 +3451,96 @@
           }
         }
       },
+      "PointAccountDto": {
+        "required": [
+          "memberId",
+          "memberName",
+          "balance",
+          "canManage",
+          "history"
+        ],
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberName": {
+            "type": "string"
+          },
+          "balance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "canManage": {
+            "type": "boolean"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PointEntryDto"
+            }
+          }
+        }
+      },
+      "PointEntryDto": {
+        "required": [
+          "id",
+          "amount",
+          "date",
+          "source",
+          "note",
+          "createdByName",
+          "isRevoked"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "source": {
+            "$ref": "#/components/schemas/PointSource"
+          },
+          "note": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isRevoked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PointSource": {
+        "enum": [
+          "Routine",
+          "HouseholdTask",
+          "Cleaning",
+          "Praise"
+        ],
+        "type": "string"
+      },
       "PublicKeyDto": {
         "required": [
           "key"
@@ -3403,6 +3653,15 @@
               "null",
               "string"
             ]
+          },
+          "points": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -3438,6 +3697,15 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "points": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -3874,6 +4142,9 @@
     },
     {
       "name": "Household"
+    },
+    {
+      "name": "Points"
     },
     {
       "name": "Push"

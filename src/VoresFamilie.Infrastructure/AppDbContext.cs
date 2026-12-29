@@ -31,6 +31,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     public DbSet<NotificationSettings> NotificationSettings => Set<NotificationSettings>();
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
     public DbSet<CleaningTask> CleaningTasks => Set<CleaningTask>();
+    public DbSet<PointEntry> PointEntries => Set<PointEntry>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -202,6 +203,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             e.Property(t => t.Name).HasMaxLength(200).IsRequired();
             e.Property(t => t.Room).HasMaxLength(100).IsRequired();
             e.HasIndex(t => t.FamilyId);
+        });
+
+        b.Entity<PointEntry>(e =>
+        {
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Id).ValueGeneratedNever();
+            e.Property(p => p.SourceKey).HasMaxLength(100).IsRequired();
+            e.Property(p => p.Note).HasMaxLength(PointEntry.MaxNoteLength).IsRequired();
+            e.Property(p => p.Source).HasConversion<int>();
+            e.Property(p => p.CreatedAt).HasConversion(UtcTicks);
+            e.HasIndex(p => new { p.FamilyId, p.SourceKey }).IsUnique();
+            e.HasIndex(p => new { p.FamilyId, p.MemberId });
         });
 
         b.Entity<GoogleConnection>(e =>

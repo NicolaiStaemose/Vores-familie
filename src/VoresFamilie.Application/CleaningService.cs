@@ -2,7 +2,7 @@
 
 namespace VoresFamilie.Application;
 
-public sealed class CleaningService(IFamilyRepository families, ICleaningRepository cleaning, IClock clock)
+public sealed class CleaningService(IFamilyRepository families, ICleaningRepository cleaning, IPointRepository points, IClock clock)
 {
     public async Task<IReadOnlyList<CleaningDto>> ListAsync(string userId, CancellationToken ct = default)
     {
@@ -20,7 +20,7 @@ public sealed class CleaningService(IFamilyRepository families, ICleaningReposit
         RequireEdit(me);
         RequireMemberExists(family, r.AssigneeMemberId);
         var today = FamilyClock.Today(clock);
-        var task = CleaningTask.Create(family.Id, r.Name, r.Room, r.IntervalDays, r.AssigneeMemberId, today);
+        var task = CleaningTask.Create(family.Id, r.Name, r.Room, r.IntervalDays, r.AssigneeMemberId, today, r.Points);
         await cleaning.AddAsync(task, ct);
         await cleaning.SaveChangesAsync(ct);
         return ToDto(family, me, task, today);
@@ -32,7 +32,7 @@ public sealed class CleaningService(IFamilyRepository families, ICleaningReposit
         RequireEdit(me);
         RequireMemberExists(family, r.AssigneeMemberId);
         var task = await GetOwnAsync(family, id, ct);
-        task.Apply(r.Name, r.Room, r.IntervalDays, r.AssigneeMemberId);
+        task.Apply(r.Name, r.Room, r.IntervalDays, r.AssigneeMemberId, r.Points);
         await cleaning.SaveChangesAsync(ct);
         return ToDto(family, me, task, FamilyClock.Today(clock));
     }
@@ -52,10 +52,32 @@ public sealed class CleaningService(IFamilyRepository families, ICleaningReposit
         if (!CleaningRules.CanView(me, task)) throw new NotFoundException("Opgaven findes ikke.");
         if (!CleaningRules.CanMarkDone(me, task)) throw new ForbiddenException("Du må ikke markere denne opgave som gjort.");
         var today = FamilyClock.Today(clock);
-        task.MarkDone(r?.Date ?? today, me.Id, today);
+        var date = r?.Date ?? today;
+        if (task.LastDoneOn == date) return ToDto(family, me, task, today); // a double tap must not overwrite the undo step
+        var wasDue = task.WasDueOn(date);
+        task.MarkDone(date, me.Id, today);
+        // Points only for today and yesterday (as for routines); older dates could otherwise be filled in one by one.
+        if (wasDue && date >= today.AddDays(-1))
+            await points.AwardAsync(family, task.AssigneeMemberId ?? me.Id, task.Points ?? PointRules.Cleaning, date,
+                PointSource.Cleaning, PointKey(task, date), task.Name, me.Id, clock, ct);
         await cleaning.SaveChangesAsync(ct);
         return ToDto(family, me, task, today);
     }
+
+    public async Task<CleaningDto> UndoDoneAsync(string userId, Guid id, CancellationToken ct = default)
+    {
+        var (family, me) = await LoadAsync(userId, ct);
+        var task = await GetOwnAsync(family, id, ct);
+        if (!CleaningRules.CanView(me, task)) throw new NotFoundException("Opgaven findes ikke.");
+        if (task.CanUndo && !CleaningRules.CanUndo(me, task)) throw new ForbiddenException("Du må ikke fortryde denne markering.");
+        var date = task.LastDoneOn;
+        task.UndoDone();
+        if (date is { } done) await points.WithdrawAsync(family.Id, PointKey(task, done), ct);
+        await cleaning.SaveChangesAsync(ct);
+        return ToDto(family, me, task, FamilyClock.Today(clock));
+    }
+
+    private static string PointKey(CleaningTask task, DateOnly date) => $"cleaning:{task.Id}:{date:yyyy-MM-dd}";
 
     private async Task<(Family, FamilyMember)> LoadAsync(string userId, CancellationToken ct)
     {
@@ -85,5 +107,6 @@ public sealed class CleaningService(IFamilyRepository families, ICleaningReposit
 
     private static CleaningDto ToDto(Family family, FamilyMember me, CleaningTask t, DateOnly today) =>
         new(t.Id, t.Name, t.Room, t.IntervalDays, t.AssigneeMemberId, NameOf(family, t.AssigneeMemberId), t.LastDoneOn,
-            NameOf(family, t.LastDoneByMemberId), t.NextDue, t.DaysOverdue(today), t.StatusOn(today), CleaningRules.CanMarkDone(me, t));
+            NameOf(family, t.LastDoneByMemberId), t.NextDue, t.DaysOverdue(today), t.StatusOn(today), CleaningRules.CanMarkDone(me, t),
+            t.Points, CleaningRules.CanUndo(me, t));
 }

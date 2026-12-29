@@ -47,6 +47,10 @@ else
                             <button class="primary" disabled="@_pending.Contains(t.Id)" @onclick="() => DoneAsync(t, null)">Gjort</button>
                             <button class="link" disabled="@_pending.Contains(t.Id)" @onclick="() => DoneAsync(t, _today.AddDays(-1))">Gjort i går</button>
                         }
+                        @if (t.CanUndo)
+                        {
+                            <button class="link" disabled="@_pending.Contains(t.Id)" @onclick="() => UndoAsync(t)">Fortryd</button>
+                        }
                         @if (CanEdit)
                         {
                             <span>
@@ -88,6 +92,7 @@ else
             {
                 <label>Antal dage mellem hver gang <input type="number" min="1" max="365" @bind="_form.CustomDays" /></label>
             }
+            <label>Point <input type="number" min="0" max="100" @bind="_form.Points" placeholder="10" /></label>
             <label>Ansvarlig
                 <select @bind="_form.Assignee">
                     <option value="@((Guid?)null)">Ingen bestemt</option>
@@ -112,6 +117,8 @@ else
         public int Preset = 7;
         public int CustomDays = 10;
         public Guid? Assignee;
+        /// <summary>null = the default.</summary>
+        public int? Points;
         public int Days => Preset == 0 ? CustomDays : Preset;
     }
 
@@ -177,13 +184,21 @@ else
         finally { _pending.Remove(t.Id); }
     }
 
+    private async Task UndoAsync(CleaningDto t)
+    {
+        _pending.Add(t.Id); _error = null;
+        try { await Api.UndoCleaningDoneAsync(t.Id); await LoadAsync(); }
+        catch (Exception ex) { _error = Session.ErrorMessage(ex); }
+        finally { _pending.Remove(t.Id); }
+    }
+
     private void NewTask() { _formError = null; _form = new Form(); }
 
     private void Edit(CleaningDto t)
     {
         _formError = null;
         var preset = Presets.Any(p => p.Days == t.IntervalDays) ? t.IntervalDays : 0;
-        _form = new Form { Id = t.Id, Name = t.Name, Room = t.Room, Preset = preset, CustomDays = t.IntervalDays, Assignee = t.AssigneeMemberId };
+        _form = new Form { Id = t.Id, Name = t.Name, Room = t.Room, Preset = preset, CustomDays = t.IntervalDays, Assignee = t.AssigneeMemberId, Points = t.Points };
     }
 
     private async Task SaveAsync()
@@ -192,7 +207,7 @@ else
         if (string.IsNullOrWhiteSpace(_form.Name)) { _formError = "Skriv, hvad der skal gøres."; return; }
         if (_form.Days is < 1 or > 365) { _formError = "Vælg mellem 1 og 365 dage."; return; }
         _busy = true; _formError = null;
-        var body = new SaveCleaningRequest { Name = _form.Name.Trim(), Room = _form.Room, IntervalDays = _form.Days, AssigneeMemberId = _form.Assignee };
+        var body = new SaveCleaningRequest { Name = _form.Name.Trim(), Room = _form.Room, IntervalDays = _form.Days, AssigneeMemberId = _form.Assignee, Points = _form.Points };
         try
         {
             if (_form.Id is null) await Api.CreateCleaningAsync(body); else await Api.UpdateCleaningAsync(_form.Id.Value, body);

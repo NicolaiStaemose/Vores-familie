@@ -92,3 +92,24 @@ internal sealed class CleaningRepository(AppDbContext db) : ICleaningRepository
 
     public Task SaveChangesAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
 }
+
+internal sealed class PointRepository(AppDbContext db) : IPointRepository
+{
+    public async Task<IReadOnlyList<PointEntry>> GetAsync(Guid familyId, Guid memberId, CancellationToken ct = default) =>
+        await db.PointEntries.Where(p => p.FamilyId == familyId && p.MemberId == memberId).ToListAsync(ct);
+
+    public Task<PointEntry?> GetByIdAsync(Guid id, CancellationToken ct = default) => db.PointEntries.FirstOrDefaultAsync(p => p.Id == id, ct);
+
+    public Task<PointEntry?> FindBySourceAsync(Guid familyId, string sourceKey, CancellationToken ct = default) =>
+        db.PointEntries.FirstOrDefaultAsync(p => p.FamilyId == familyId && p.SourceKey == sourceKey, ct);
+
+    public async Task AddAsync(PointEntry entry, CancellationToken ct = default) => await db.PointEntries.AddAsync(entry, ct);
+
+    public Task RemoveAsync(PointEntry entry, CancellationToken ct = default)
+    {
+        db.PointEntries.Remove(entry);
+        return Task.CompletedTask;
+    }
+
+    public Task SaveChangesAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
+}

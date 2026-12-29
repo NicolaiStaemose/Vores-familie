@@ -111,6 +111,10 @@ else
                 </select>
             </label>
         }
+        @if (_form.Kind == ChecklistKind.HouseholdTask)
+        {
+            <label>Point <input type="number" min="0" max="100" @bind="_form.Points" placeholder="2" /></label>
+        }
         <div>Ugedage<DayPicker @bind-Value="_form.Days" /></div>
         @if (_formError is not null) { <p class="error">@_formError</p> }
         <div class="row">
@@ -133,6 +137,8 @@ else
         public int Days = 127;
         /// <summary>null = automatic (suggested from the text), empty = no icon, otherwise an emoji.</summary>
         public string? Icon;
+        /// <summary>null = the default.</summary>
+        public int? Points;
     }
 
     private static readonly string[] Palette =
@@ -202,7 +208,7 @@ else
     private void Edit(ChecklistItemDto i)
     {
         _formError = null; _suggested = null;
-        _form = new Form { Id = i.Id, Kind = i.Kind, Part = i.Part, MemberId = i.MemberId, Title = i.Title, Days = i.Days, Icon = i.CustomIcon };
+        _form = new Form { Id = i.Id, Kind = i.Kind, Part = i.Part, MemberId = i.MemberId, Title = i.Title, Days = i.Days, Icon = i.CustomIcon, Points = i.Points };
         _ = SuggestAsync();
     }
 
@@ -211,7 +217,7 @@ else
         if (_form is null) return;
         if (string.IsNullOrWhiteSpace(_form.Title)) { _formError = "Skriv en tekst."; return; }
         if (_form.Days == 0) { _formError = "Vælg mindst én ugedag."; return; }
-        var body = new SaveChecklistItemRequest { Kind = _form.Kind, Part = _form.Part, MemberId = _form.MemberId, Title = _form.Title.Trim(), Days = _form.Days, Icon = _form.Icon };
+        var body = new SaveChecklistItemRequest { Kind = _form.Kind, Part = _form.Part, MemberId = _form.MemberId, Title = _form.Title.Trim(), Days = _form.Days, Icon = _form.Icon, Points = _form.Points };
         _saving = true; _error = null;
         try
         {

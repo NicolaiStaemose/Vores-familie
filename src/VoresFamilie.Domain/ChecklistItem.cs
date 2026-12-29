@@ -24,16 +24,18 @@ public sealed class ChecklistItem
     public int SortOrder { get; private set; }
     /// <summary>null = automatic (suggested from the title), empty = no icon, otherwise an emoji chosen by an admin.</summary>
     public string? Icon { get; private set; }
+    /// <summary>Household tasks only: points for doing it (null = the default). A routine gives points as a whole.</summary>
+    public int? Points { get; private set; }
 
     public static ChecklistItem Create(Guid familyId, ChecklistKind kind, RoutinePart? part, Guid? memberId,
-        string title, DaysOfWeek days, int sortOrder, string? icon = null)
+        string title, DaysOfWeek days, int sortOrder, string? icon = null, int? points = null)
     {
         var item = new ChecklistItem { Id = Guid.NewGuid(), FamilyId = familyId, Kind = kind, SortOrder = sortOrder };
-        item.Apply(part, memberId, title, days, icon);
+        item.Apply(part, memberId, title, days, icon, points);
         return item;
     }
 
-    public void Apply(RoutinePart? part, Guid? memberId, string title, DaysOfWeek days, string? icon)
+    public void Apply(RoutinePart? part, Guid? memberId, string title, DaysOfWeek days, string? icon, int? points = null)
     {
         if (string.IsNullOrWhiteSpace(title)) throw new DomainException("Punktet skal have en tekst.");
         if (days == DaysOfWeek.None) throw new DomainException("Vælg mindst én ugedag.");
@@ -47,6 +49,7 @@ public sealed class ChecklistItem
         Title = title.Trim();
         Days = days;
         Icon = ChecklistIcons.Normalize(icon);
+        Points = Kind == ChecklistKind.HouseholdTask ? PointRules.Validate(points) : null;
     }
 
     public void MoveTo(int sortOrder) => SortOrder = sortOrder;

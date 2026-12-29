@@ -61,6 +61,7 @@ internal sealed class HouseEnv
     public MemMeals Meals { get; } = new();
     public MemShopping ShoppingRepo { get; } = new();
     public MemCleaning CleaningRepo { get; } = new();
+    public MemPoints Points { get; } = new();
     public ShoppingService Shopping { get; }
     public MealPlanService MealPlan { get; }
     public CleaningService Cleaning { get; }
@@ -74,7 +75,7 @@ internal sealed class HouseEnv
     {
         Shopping = new ShoppingService(Base.Families, ShoppingRepo, Base.Time);
         MealPlan = new MealPlanService(Base.Families, Meals, Shopping);
-        Cleaning = new CleaningService(Base.Families, CleaningRepo, Base.Time);
+        Cleaning = new CleaningService(Base.Families, CleaningRepo, Points, Base.Time);
     }
 
     public void GoToDay(DateOnly d) => Base.Time.UtcNow = new DateTimeOffset(d.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero);

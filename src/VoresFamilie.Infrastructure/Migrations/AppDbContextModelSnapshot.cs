@@ -17,7 +17,7 @@ namespace VoresFamilie.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -339,6 +339,9 @@ namespace VoresFamilie.Infrastructure.Migrations
                     b.Property<int?>("Part")
                         .HasColumnType("int");
 
+                    b.Property<int?>("Points")
+                        .HasColumnType("int");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
@@ -362,6 +365,9 @@ namespace VoresFamilie.Infrastructure.Migrations
                     b.Property<Guid?>("AssigneeMemberId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("CanUndo")
+                        .HasColumnType("bit");
+
                     b.Property<DateOnly>("CreatedOn")
                         .HasColumnType("date");
 
@@ -381,6 +387,15 @@ namespace VoresFamilie.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("Points")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("PreviousDoneByMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly?>("PreviousDoneOn")
+                        .HasColumnType("date");
 
                     b.Property<string>("Room")
                         .IsRequired()
@@ -684,6 +699,55 @@ namespace VoresFamilie.Infrastructure.Migrations
                     b.HasKey("UserId");
 
                     b.ToTable("NotificationSettings");
+                });
+
+            modelBuilder.Entity("VoresFamilie.Domain.PointEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("int");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("CreatedByMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsRevoked")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SourceKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FamilyId", "MemberId");
+
+                    b.HasIndex("FamilyId", "SourceKey")
+                        .IsUnique();
+
+                    b.ToTable("PointEntries");
                 });
 
             modelBuilder.Entity("VoresFamilie.Domain.PurchaseRecord", b =>

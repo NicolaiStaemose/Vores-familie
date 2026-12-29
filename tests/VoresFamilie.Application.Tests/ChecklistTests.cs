@@ -37,12 +37,26 @@ internal sealed class MemTodos : ITodoRepository
     public Task SaveChangesAsync(CancellationToken ct = default) => Task.CompletedTask;
 }
 
+internal sealed class MemPoints : IPointRepository
+{
+    public List<PointEntry> Entries { get; } = [];
+    public Task<IReadOnlyList<PointEntry>> GetAsync(Guid familyId, Guid memberId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<PointEntry>>(Entries.Where(e => e.FamilyId == familyId && e.MemberId == memberId).ToList());
+    public Task<PointEntry?> GetByIdAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Entries.FirstOrDefault(e => e.Id == id));
+    public Task<PointEntry?> FindBySourceAsync(Guid familyId, string key, CancellationToken ct = default) =>
+        Task.FromResult(Entries.FirstOrDefault(e => e.FamilyId == familyId && e.SourceKey == key));
+    public Task AddAsync(PointEntry e, CancellationToken ct = default) { Entries.Add(e); return Task.CompletedTask; }
+    public Task RemoveAsync(PointEntry e, CancellationToken ct = default) { Entries.Remove(e); return Task.CompletedTask; }
+    public Task SaveChangesAsync(CancellationToken ct = default) => Task.CompletedTask;
+}
+
 /// <summary>Family with an admin and two children, wired to in-memory repositories. Time starts on Monday 19 Oct 2026, 14:00 Copenhagen.</summary>
 internal sealed class DailyEnv
 {
     public Env Base { get; } = new();
     public MemChecklist Checklist { get; } = new();
     public MemTodos Todos { get; } = new();
+    public MemPoints Points { get; } = new();
     public ChecklistService Service { get; }
     public TodoService TodoService { get; }
 
@@ -53,7 +67,7 @@ internal sealed class DailyEnv
 
     public DailyEnv()
     {
-        Service = new ChecklistService(Base.Families, Checklist, Base.Time);
+        Service = new ChecklistService(Base.Families, Checklist, Points, Base.Time);
         TodoService = new TodoService(Base.Families, Todos, Base.Time);
     }
 

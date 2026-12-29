@@ -54,6 +54,8 @@
 
 @if (!_fromCopy && _checklist is { CanTickDate: false }) { <p class="muted small">Denne dag kan kun ses, ikke krydses af.</p> }
 
+@if (!_fromCopy && _who is { Role: Role.Barn } child) { <PointsCard MemberId="child.Id" Version="_pointsVersion" /> }
+
 @if (Morning.Count > 0) { <ChecklistSection Title="Morgenrutine" Entries="Morning" Open="@(_day != DateTime.Today || DateTime.Now.Hour < 12)" Busy="_busy" OnToggle="ToggleAsync" /> }
 @if (Evening.Count > 0) { <ChecklistSection Title="Aftenrutine" Entries="Evening" Open="@(_day != DateTime.Today || DateTime.Now.Hour >= 12)" Busy="_busy" OnToggle="ToggleAsync" /> }
 @if (Tasks.Count > 0) { <ChecklistSection Title="Opgaver i hjemmet" Entries="Tasks" Busy="_busy" OnToggle="ToggleAsync" /> }
@@ -127,6 +129,7 @@ else
     private readonly HashSet<Guid> _busy = [];
     private DateTime _day = DateTime.Today;
     private bool _loading = true, _loadingDay, _saved, _fromCopy, _watching;
+    private int _pointsVersion;
     private DateTimeOffset _savedAt;
     private DateTime _copyDay;
     private string? _error;
@@ -281,7 +284,7 @@ else
     private async Task CleanDoneAsync(CleaningDto c)
     {
         _error = null;
-        try { await Api.MarkCleaningDoneAsync(c.Id, new MarkCleaningDoneRequest()); _cleaningDue.Remove(c); _saved = true; await SaveCopyAsync(); }
+        try { await Api.MarkCleaningDoneAsync(c.Id, new MarkCleaningDoneRequest()); _cleaningDue.Remove(c); _saved = true; _pointsVersion++; await SaveCopyAsync(); }
         catch (Exception ex) { _error = Session.ErrorMessage(ex); }
     }
 
@@ -315,7 +318,7 @@ else
         {
             if (done) await Api.MarkChecklistDoneAsync(entry.ItemId, date);
             else await Api.UnmarkChecklistDoneAsync(entry.ItemId, date);
-            _saved = true;
+            _saved = true; _pointsVersion++;
             await SaveCopyAsync();
         }
         catch (Exception ex)
@@ -333,7 +336,7 @@ else
         {
             if (done) await Api.MarkTodoDoneAsync(todo.Id); else await Api.UnmarkTodoDoneAsync(todo.Id);
             _myTodos.Remove(todo); // finished points leave "mine"
-            _saved = true;
+            _saved = true; _pointsVersion++;
             await SaveCopyAsync();
         }
         catch (Exception ex) { _error = Session.ErrorMessage(ex); }

@@ -82,6 +82,12 @@ public class HouseholdFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.False(await (await admin.PostAsync($"/api/shopping/favorites/{fav.Id}/add", new { })).ReadAsync<bool>());
         Assert.Equal(1, await (await admin.DeleteAsync("/api/shopping/bought")).ReadAsync<int>()); // the bought tomatoes
 
+        // Points: praise over the API; a child sees it but cannot add to it.
+        var account = await (await admin.PostAsync("/api/points/praise", new GivePraiseRequest(emma.Id, 7, "Tak"))).ReadAsync<PointAccountDto>();
+        Assert.Equal(7, account!.Balance);
+        Assert.Equal(HttpStatusCode.Forbidden, (await child.PostAsync("/api/points/praise", new GivePraiseRequest(emma.Id, 7, "Mig"))).StatusCode);
+        Assert.Equal(7, (await (await child.GetAsync("/api/points")).ReadAsync<PointAccountDto>())!.Balance);
+
         // Cleaning.
         var created = await (await admin.PostAsync("/api/cleaning", new SaveCleaningRequest("Støvsug stuen", "Stue", 7, emma.Id))).ReadAsync<CleaningDto>();
         Assert.Equal(CleaningStatus.NeverDone, created!.Status);
@@ -89,6 +95,14 @@ public class HouseholdFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var done = await (await child.PutAsync($"/api/cleaning/{created.Id}/done", new MarkCleaningDoneRequest(null))).ReadAsync<CleaningDto>();
         Assert.Equal((CleaningStatus.Upcoming, Today), (done!.Status, done.LastDoneOn));
         Assert.Equal("Emma", done.LastDoneByName);
+        Assert.Equal(17, (await (await child.GetAsync("/api/points")).ReadAsync<PointAccountDto>())!.Balance); // 7 praise + 10 cleaning
+        var undone = await (await child.DeleteAsync($"/api/cleaning/{created.Id}/done")).ReadAsync<CleaningDto>();
+        Assert.Null(undone!.LastDoneOn);
+        Assert.Equal(7, (await (await child.GetAsync("/api/points")).ReadAsync<PointAccountDto>())!.Balance);
+        await child.PutAsync($"/api/cleaning/{created.Id}/done", new MarkCleaningDoneRequest(null));
+        var points = (await (await admin.GetAsync($"/api/points?memberId={emma.Id}")).ReadAsync<PointAccountDto>())!;
+        Assert.Equal(17, points.Balance);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/points/{points.History[0].Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsync($"/api/cleaning/{created.Id}/done", new MarkCleaningDoneRequest(Today.AddDays(1)))).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/cleaning/{created.Id}")).StatusCode);
         Assert.Empty((await (await admin.GetAsync("/api/cleaning")).ReadAsync<List<CleaningDto>>())!);

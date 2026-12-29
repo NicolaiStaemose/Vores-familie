@@ -8,10 +8,10 @@ public enum RoutineSlot { None, Morning, Evening }
 
 public sealed record ChecklistItemDto(Guid Id, ChecklistKind Kind, RoutineSlot Part, Guid? MemberId, string? MemberName,
     string Title, int Days, int SortOrder,
-    string? Icon, string? CustomIcon);
+    string? Icon, string? CustomIcon, int? Points = null);
 
 /// <summary>Icon: null = automatic (suggested from the text), empty = no icon, otherwise an emoji.</summary>
-public sealed record SaveChecklistItemRequest(ChecklistKind Kind, RoutineSlot Part, Guid? MemberId, string Title, int Days, string? Icon = null);
+public sealed record SaveChecklistItemRequest(ChecklistKind Kind, RoutineSlot Part, Guid? MemberId, string Title, int Days, string? Icon = null, int? Points = null);
 
 public sealed record IconSuggestionDto(string? Icon);
 
