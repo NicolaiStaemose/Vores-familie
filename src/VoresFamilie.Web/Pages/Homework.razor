@@ -1,4 +1,5 @@
 ﻿@page "/lektier"
+@using System.Text.RegularExpressions
 @inherits SessionComponent
 @inject IApiClient Api
 
@@ -55,7 +56,7 @@ else
                            @onchange="e => ToggleAsync(item, (bool)e.Value!)" />
                     <span class="text">
                         <span class="title">@item.Title@if (item.Subject is { } s) { <span class="badge">@s</span> }</span>
-                        @if (!string.IsNullOrWhiteSpace(Summary(item))) { <span class="meta">@Summary(item)</span> }
+                        @if (TaskText(item) is { Length: > 0 } text) { <span class="meta task">@text</span> }
                         @if (_children.Count > 1) { <span class="meta">@item.ChildName</span> }
                     </span>
                 </label>
@@ -76,9 +77,15 @@ else
 
     private static string Key(HomeworkItemDto i) => $"{i.CalendarId}/{i.EventId}";
 
-    // First line of the description is the task text; the "Barn:"/"Fag:" lines are shown elsewhere.
-    private static string? Summary(HomeworkItemDto i) =>
-        i.Description?.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0 && !l.StartsWith("Barn:", StringComparison.OrdinalIgnoreCase) && !l.StartsWith("Fag:", StringComparison.OrdinalIgnoreCase));
+    // Min Uddannelse links (with their "Se opgaven i ..." lead-in) are not shown.
+    private static readonly Regex MinUddannelseLink = new(
+        @"(Se opgaven i Min ?Uddannelse\s*:?\s*)?https?://\S*minuddannelse\S*|Se opgaven i Min ?Uddannelse\s*:?",
+        RegexOptions.IgnoreCase);
+
+    // The whole task text; the "Barn:"/"Fag:" lines are shown elsewhere.
+    private static string TaskText(HomeworkItemDto i) => string.Join('\n', (i.Description ?? "").Split('\n')
+        .Select(l => MinUddannelseLink.Replace(l, "").Trim())
+        .Where(l => !l.StartsWith("Barn:", StringComparison.OrdinalIgnoreCase) && !l.StartsWith("Fag:", StringComparison.OrdinalIgnoreCase))).Trim();
 
     protected override async Task OnSignedInAsync()
     {
